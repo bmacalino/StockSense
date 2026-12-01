@@ -1,0 +1,1222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>StockSense</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#F7F7FB; --surface:#FFFFFF; --ink:#1D1B33; --muted:#66647F; --line:#E2E1EE;
+  --accent:#4B3FD1; --accent-soft:#ECEAFB; --on-accent:#FFFFFF;
+  --fast:#0E7C5A; --slow:#B06A00; --obs:#A8324A;
+  --fast-soft:#E3F3ED; --slow-soft:#FBF0DE; --obs-soft:#F8E6EA;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --paper:#13121E; --surface:#1C1B2B; --ink:#ECEBF6; --muted:#A3A1BC; --line:#302E45;
+    --accent:#9D94FF; --accent-soft:#2A2750; --on-accent:#13121E;
+    --fast:#4CC79A; --slow:#E8A93F; --obs:#EE7790;
+    --fast-soft:#173329; --slow-soft:#3A2C14; --obs-soft:#3B1C24;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#13121E; --surface:#1C1B2B; --ink:#ECEBF6; --muted:#A3A1BC; --line:#302E45;
+  --accent:#9D94FF; --accent-soft:#2A2750; --on-accent:#13121E;
+  --fast:#4CC79A; --slow:#E8A93F; --obs:#EE7790;
+  --fast-soft:#173329; --slow-soft:#3A2C14; --obs-soft:#3B1C24;
+  color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:inherit}
+html{height:100%;scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;min-height:100%;background:var(--paper);color:var(--ink);
+  font:15px/1.5 "Instrument Sans",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--surface)}
+h1,h2,h3{margin:0;line-height:1.2;font-weight:600;letter-spacing:-.01em}
+h1{font-size:28px}
+h2{font-size:18px}
+h3{font-size:15px}
+p{margin:0}
+button,input,select{font:inherit;color:inherit}
+a{color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+
+.shell{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:100vh}
+.side{position:sticky;top:env(safe-area-inset-top,0px);align-self:start;height:100vh;
+  display:flex;flex-direction:column;gap:28px;padding:24px 16px;border-right:1px solid var(--line);background:var(--surface)}
+.brand{display:flex;align-items:center;gap:10px;padding:0 8px}
+.brand b{font-size:18px;font-weight:700;letter-spacing:-.02em}
+.mark{width:26px;height:26px;display:grid;grid-template-columns:repeat(3,1fr);gap:2px;align-items:end}
+.mark i{display:block;border-radius:2px}
+.mark i:nth-child(1){height:100%;background:var(--fast)}
+.mark i:nth-child(2){height:60%;background:var(--slow)}
+.mark i:nth-child(3){height:28%;background:var(--obs)}
+nav{display:flex;flex-direction:column;gap:2px}
+nav a{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;color:var(--muted);text-decoration:none;font-weight:500}
+nav a:hover{color:var(--ink);background:var(--paper)}
+nav a[aria-current="page"]{color:var(--accent);background:var(--accent-soft)}
+nav svg{width:18px;height:18px;flex:none}
+.side-foot{margin-top:auto;font-size:12px;color:var(--muted);padding:0 8px;line-height:1.45}
+
+main{padding:32px clamp(16px,4vw,48px) 64px;max-width:1240px;width:100%}
+.view{display:none}
+.view.on{display:block}
+.head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:24px}
+.head p{color:var(--muted);margin-top:6px;max-width:68ch}
+
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:20px}
+.grid{display:grid;gap:16px}
+.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.stack>*+*{margin-top:16px}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+
+.btn{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--surface);
+  padding:8px 14px;border-radius:8px;font-weight:500;cursor:pointer}
+.btn:hover{border-color:var(--muted)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn[hidden]{display:none}
+.btn:disabled{opacity:.55;cursor:progress}
+
+/* the stock strip: one line per item */
+.strip-wrap{position:relative}
+.strip{display:block;width:100%;height:120px;border-radius:8px;cursor:crosshair}
+.strip-legend{display:flex;margin-top:10px;font-size:13px}
+.strip-legend div{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding-right:8px}
+.strip-legend b{display:block;font-size:20px;font-weight:600}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--paper);font-size:12px;
+  padding:6px 9px;border-radius:6px;white-space:nowrap;transform:translate(-50%,-100%);top:-6px;display:none;z-index:3}
+
+.cat{border-top:3px solid currentColor;padding-top:14px}
+.cat.fast{color:var(--fast)} .cat.slow{color:var(--slow)} .cat.obs{color:var(--obs)}
+.cat h3{color:var(--ink)}
+.cat .num{font-size:32px;font-weight:600;color:var(--ink);line-height:1.1;margin:8px 0 2px}
+.cat p{color:var(--muted);font-size:13px}
+.cat dl{display:grid;grid-template-columns:1fr auto;gap:4px 12px;margin:14px 0 0;font-size:13px}
+.cat dt{color:var(--muted)} .cat dd{margin:0;color:var(--ink);font-weight:500;text-align:right}
+
+.badge{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;padding:2px 9px 2px 7px;border-radius:999px;white-space:nowrap}
+.badge::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.badge.fast{color:var(--fast);background:var(--fast-soft)}
+.badge.slow{color:var(--slow);background:var(--slow-soft)}
+.badge.obs{color:var(--obs);background:var(--obs-soft)}
+
+.list{list-style:none;margin:0;padding:0}
+.list li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:10px 0;border-top:1px solid var(--line);cursor:pointer}
+.list li:first-child{border-top:0}
+.list li:hover .nm{color:var(--accent)}
+.list .nm{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.list .sub{grid-column:1;font-size:12.5px;color:var(--muted)}
+.list .val{grid-row:1/3;grid-column:2;align-self:center;text-align:right;font-weight:600}
+.empty{color:var(--muted);font-size:13px;padding:12px 0}
+
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-weight:600;color:var(--muted);font-size:13px;position:sticky;top:0;background:var(--surface)}
+th.sort{cursor:pointer;user-select:none}
+th.sort:hover{color:var(--ink)}
+th[aria-sort]{color:var(--ink)}
+td.n,th.n{text-align:right}
+tbody tr{cursor:pointer}
+tbody tr:hover td{background:var(--paper)}
+td.nm{max-width:280px;overflow:hidden;text-overflow:ellipsis}
+.conf{display:inline-block;width:46px;height:5px;border-radius:3px;background:var(--line);vertical-align:middle;margin-right:8px;overflow:hidden}
+.conf i{display:block;height:100%;background:var(--ink)}
+.flag{color:var(--obs);font-weight:600}
+
+.toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
+.search{flex:1 1 220px;min-width:0;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:var(--surface);padding:6px 12px;border-radius:999px;font-size:13px;cursor:pointer;font-weight:500}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+
+.metrics{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px}
+.metric .v{font-size:28px;font-weight:600;line-height:1.1;margin-top:4px}
+.metric .k{font-size:13px;color:var(--muted)}
+
+.cm{display:grid;grid-template-columns:auto repeat(3,minmax(0,1fr));gap:4px;font-size:13px}
+.cm div{padding:10px 8px;border-radius:6px;text-align:center}
+.cm .h{color:var(--muted);font-weight:500;padding:6px}
+.cm .rh{text-align:right}
+.cm .c{font-size:18px;font-weight:600}
+.cm .c small{display:block;font-size:11.5px;font-weight:500;opacity:.8}
+
+.bars{display:grid;grid-template-columns:minmax(0,200px) minmax(0,1fr) 52px;gap:8px 12px;align-items:center;font-size:13px}
+.bars .track{height:10px;background:var(--paper);border-radius:5px;overflow:hidden}
+.bars .track i{display:block;height:100%;background:var(--accent);border-radius:5px}
+.bars .lbl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+form.settings{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:14px;align-items:end}
+label.f{display:flex;flex-direction:column;gap:5px;font-size:13px;color:var(--muted)}
+label.f input,label.f select{padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}
+
+.drop{border:1.5px dashed var(--line);border-radius:12px;padding:32px 20px;text-align:center;background:var(--surface);transition:border-color .15s,background .15s}
+.drop.over{border-color:var(--accent);background:var(--accent-soft)}
+.drop p{color:var(--muted);margin:6px 0 16px}
+.kv{display:grid;grid-template-columns:max-content 1fr;gap:6px 16px;font-size:14px}
+.kv dt{color:var(--muted)} .kv dd{margin:0}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;background:var(--paper);padding:1px 5px;border-radius:4px}
+.note{border-left:3px solid var(--slow);padding:8px 12px;background:var(--slow-soft);border-radius:0 8px 8px 0;font-size:13.5px}
+.info{border-left:3px solid var(--accent);padding:8px 12px;background:var(--accent-soft);border-radius:0 8px 8px 0;font-size:13.5px}
+.pill{display:inline-block;font-size:12.5px;font-weight:600;padding:2px 9px;border-radius:999px;white-space:nowrap;color:var(--muted);border:1px solid var(--line)}
+.pill.now{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.pill.soon{background:var(--accent-soft);border-color:transparent;color:var(--accent)}
+.pill.over{background:var(--slow-soft);border-color:transparent;color:var(--slow)}
+.pill.clear{background:var(--obs-soft);border-color:transparent;color:var(--obs)}
+.abcm .c{text-align:left;font-size:13px;font-weight:400}
+.abcm .c b{display:block;font-size:20px;font-weight:600}
+.abcm .c span{display:block;font-size:12px;opacity:.85}
+.abcm .c em{display:block;font-style:normal;font-weight:500;margin-top:4px}
+.calnav{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.calnav .ar{width:34px;height:34px;border:1px solid var(--line);border-radius:8px;background:var(--surface);cursor:pointer;font-size:16px;line-height:1;display:inline-flex;align-items:center;justify-content:center}
+.calnav .ar:hover:not(:disabled){border-color:var(--accent);color:var(--accent)}
+.calnav .ar:disabled{opacity:.35;cursor:default}
+.calnav select,.calf select{padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}
+.calnav select{font-weight:600}
+.calf{display:flex;gap:12px;flex-wrap:wrap}
+.calf label{display:flex;gap:8px;align-items:center}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.cal .wd{font-size:12px;color:var(--muted);text-align:center;padding-bottom:2px;font-weight:500}
+.cal .d{border:1px solid var(--line);border-radius:10px;min-height:78px;padding:7px 8px;display:flex;flex-direction:column;justify-content:space-between;text-align:left;background:var(--surface);font:inherit;color:var(--ink)}
+.cal button.d{cursor:pointer}
+.cal button.d:hover{border-color:var(--accent)}
+.cal button.d[aria-pressed="true"]{outline:2px solid var(--accent);outline-offset:1px}
+.cal .d .dn{font-size:12.5px;font-weight:600}
+.cal .d .u{font-size:15px;font-weight:600;line-height:1.1}
+.cal .d .u small{display:block;font-size:11px;font-weight:400;opacity:.8}
+.cal .d.off{background:transparent;border-style:dashed;color:var(--muted)}
+.cal .d.blank{border:0;background:transparent}
+.cal .d.ref .dn::after{content:" · last data day";font-weight:400;font-size:11px;opacity:.8}
+.heat-scale{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);margin-top:12px}
+.heat-scale i{display:inline-block;width:140px;height:10px;border-radius:5px;background:linear-gradient(90deg,var(--paper),var(--accent))}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:16px}
+.facts>div{border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.facts .k{font-size:12px;color:var(--muted)} .facts .v{font-weight:600;color:var(--ink);margin-top:2px}
+@media (max-width:640px){.facts{grid-template-columns:repeat(2,minmax(0,1fr))}.cal{gap:3px}.cal .d{min-height:54px;padding:4px 5px;border-radius:7px}.cal .d .u{font-size:12.5px}.cal .d .u small{display:none}.cal .d.ref .dn::after{content:""}}
+.cmp td.best{font-weight:600}
+.cmp tr.me td{background:var(--paper)}
+.cv-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
+.cv-bar select{padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}
+.err{border-left:3px solid var(--obs);padding:10px 14px;background:var(--obs-soft);border-radius:0 8px 8px 0}
+
+.chart svg{display:block;width:100%;height:auto}
+.legend{display:flex;gap:16px;font-size:13px;color:var(--muted);flex-wrap:wrap}
+.legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px;background:var(--c)}
+
+dialog.drawer{margin:0 0 0 auto;height:100%;max-height:100%;width:min(520px,100%);max-width:100%;border:0;border-left:1px solid var(--line);
+  background:var(--surface);color:var(--ink);padding:0}
+dialog.drawer::backdrop{background:rgba(20,18,40,.35)}
+dialog.drawer[open]{animation:slide .22s ease-out}
+@keyframes slide{from{transform:translateX(24px);opacity:0}to{transform:none;opacity:1}}
+.dw{padding:calc(24px + env(safe-area-inset-top,0px)) 24px calc(32px + env(safe-area-inset-bottom,0px))}
+.dw-top{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.x{border:0;background:transparent;font-size:22px;line-height:1;cursor:pointer;color:var(--muted);padding:4px 8px;border-radius:6px}
+.x:hover{color:var(--ink);background:var(--paper)}
+.vote{display:grid;grid-template-columns:110px 1fr 48px;gap:8px;align-items:center;font-size:13px}
+.vote .track{height:8px;background:var(--paper);border-radius:4px;overflow:hidden}
+.vote .track i{display:block;height:100%}
+
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--paper);
+  padding:10px 16px;border-radius:8px;font-size:14px;z-index:50;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw}
+.toast.on{opacity:1}
+
+@media (max-width:980px){.metrics{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:820px){
+  .shell{grid-template-columns:1fr}
+  .side{height:auto;flex-direction:row;align-items:center;gap:12px;padding:10px 12px;border-right:0;border-bottom:1px solid var(--line);z-index:5;overflow-x:auto}
+  .brand{padding:0}
+  nav{flex-direction:row}
+  nav a{padding:7px 10px;white-space:nowrap}
+  nav svg{display:none}
+  .side-foot{display:none}
+  main{padding-top:24px}
+  .g3,.g2{grid-template-columns:1fr}
+  .metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+  h1{font-size:24px}
+  .bars{grid-template-columns:minmax(0,130px) minmax(0,1fr) 46px}
+  #monthly svg{min-width:560px}
+}
+@media (max-width:420px){
+  .brand b{display:none}
+}
+@media (prefers-reduced-motion:reduce){dialog.drawer[open]{animation:none}.drop,.toast{transition:none}}
+</style>
+</head>
+<body>
+<div class="shell">
+  <aside class="side">
+    <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span><b>StockSense</b></div>
+    <nav aria-label="Sections">
+      <a href="#overview" data-v="overview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>Overview</a>
+      <a href="#items" data-v="items"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Items</a>
+      <a href="#reorder" data-v="reorder"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10"/></svg>Reorder</a>
+      <a href="#calendar" data-v="calendar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/><rect x="7" y="12" width="3" height="3" rx=".5"/><rect x="14" y="15" width="3" height="3" rx=".5"/></svg>Calendar</a>
+      <a href="#model" data-v="model"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v5M7 8h10M7 8v4M17 8v4M4 12h6M14 12h6M4 12v4M10 12v4M14 12v4M20 12v4"/><circle cx="4" cy="18.5" r="1.6"/><circle cx="10" cy="18.5" r="1.6"/><circle cx="14" cy="18.5" r="1.6"/><circle cx="20" cy="18.5" r="1.6"/></svg>Model</a>
+      <a href="#data" data-v="data"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/></svg>Data</a>
+    </nav>
+    <div class="side-foot">Random forest classification of inventory movement.<br>BSIT 4ADA · Adarme, Espiritu, Macalino, Raymundo</div>
+  </aside>
+
+  <main>
+    <!-- OVERVIEW -->
+    <section class="view" id="v-overview" aria-labelledby="h-ov">
+      <div class="head">
+        <div><h1 id="h-ov">Inventory overview</h1><p id="ov-sub">Loading…</p></div>
+        <button class="btn" id="ov-export" hidden>Export classifications</button>
+      </div>
+      <div class="stack">
+        <div class="panel">
+          <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px">
+            <h2>Every item, one line each</h2>
+            <span class="small muted">Solid lines are confident predictions; faint lines are borderline. Hover to see an item, click to open it.</span>
+          </div>
+          <div class="strip-wrap"><svg class="strip" id="strip" preserveAspectRatio="none" role="img" aria-label="Items by predicted category"></svg><div class="tip" id="tip"></div></div>
+          <div class="strip-legend" id="strip-legend"></div>
+        </div>
+        <div class="grid g3" id="cats"></div>
+        <div class="grid g2">
+          <div class="panel"><h2>Reorder soon</h2><p class="small muted" style="margin:4px 0 8px">Items at or near their reorder point, most urgent first. <a href="#reorder">See the full reorder plan</a></p><ul class="list" id="act-reorder"></ul></div>
+          <div class="panel"><h2>Capital tied up</h2><p class="small muted" style="margin:4px 0 8px">Obsolete and slow-moving items holding the most stock value.</p><ul class="list" id="act-tied"></ul></div>
+        </div>
+        <div class="panel">
+          <h2 style="margin-bottom:4px">ABC × movement</h2>
+          <p class="small muted" style="margin-bottom:14px" id="abc-sub"></p>
+          <div class="scroll"><div class="cm abcm" id="abcm" style="min-width:520px"></div></div>
+        </div>
+        <div class="panel chart">
+          <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px">
+            <h2>Units sold per month, by predicted category</h2>
+            <div class="legend"><span style="--c:var(--fast)">Fast-moving</span><span style="--c:var(--slow)">Slow-moving</span><span style="--c:var(--obs)">Obsolete</span></div>
+          </div>
+          <div class="scroll"><div id="monthly"></div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ITEMS -->
+    <section class="view" id="v-items" aria-labelledby="h-it">
+      <div class="head">
+        <div><h1 id="h-it">Items</h1><p id="it-sub">Predicted movement category for every item, with the model’s vote share as confidence.</p></div>
+        <button class="btn" id="it-export" hidden>Export classifications</button>
+      </div>
+      <div class="panel">
+        <div class="toolbar">
+          <input class="search" id="q" type="search" placeholder="Search by name, SKU or category" aria-label="Search items">
+          <div class="chips" id="chips" role="group" aria-label="Filter">
+            <button class="chip" data-f="all" aria-pressed="true">All</button>
+            <button class="chip" data-f="0" aria-pressed="false">Fast-moving</button>
+            <button class="chip" data-f="1" aria-pressed="false">Slow-moving</button>
+            <button class="chip" data-f="2" aria-pressed="false">Obsolete</button>
+            <button class="chip" data-f="dis" aria-pressed="false">Differs from label</button>
+          </div>
+        </div>
+        <div class="scroll" style="max-height:70vh"><table id="tbl"></table></div>
+        <p class="small muted" id="tbl-note" style="margin-top:10px"></p>
+      </div>
+    </section>
+
+    <!-- REORDER -->
+    <section class="view" id="v-reorder" aria-labelledby="h-ro">
+      <div class="head">
+        <div><h1 id="h-ro">Reorder plan</h1><p id="ro-sub">Loading…</p></div>
+        <button class="btn" id="ro-export" hidden>Export reorder plan</button>
+      </div>
+      <div class="stack">
+        <div id="ro-notes" class="stack"></div>
+        <div class="metrics" id="ro-metrics"></div>
+        <div class="panel">
+          <div class="toolbar">
+            <input class="search" id="rq" type="search" placeholder="Search by name, SKU, category or supplier" aria-label="Search reorder plan">
+            <div class="chips" id="ro-chips" role="group" aria-label="Filter"></div>
+          </div>
+          <div class="scroll" style="max-height:70vh"><table id="ro-tbl"></table></div>
+          <p class="small muted" id="ro-note" style="margin-top:10px"></p>
+        </div>
+        <div class="grid g2">
+          <div class="panel"><h2 id="ro-sup-h" style="margin-bottom:4px">Orders by supplier</h2><p class="small muted" style="margin-bottom:8px">Everything marked Order now or Order soon.</p><div id="ro-sup"></div></div>
+          <div class="panel"><h2 style="margin-bottom:10px">How the numbers are worked out</h2>
+            <dl class="kv small">
+              <dt>Sold per day</dt><dd>Average units per day over the last 90 days, with its standard deviation</dd>
+              <dt>Safety stock</dt><dd>z × standard deviation × √lead time. z is set by the service level</dd>
+              <dt>Reorder point</dt><dd>Sold per day × lead time + safety stock</dd>
+              <dt>EOQ</dt><dd>√(2 × yearly demand × cost per order ÷ (unit cost × holding cost))</dd>
+              <dt>Order now</dt><dd>Stock is at or below the reorder point. <b>Order soon</b>: it will be within 7 days</dd>
+              <dt>Order</dt><dd>Brings stock up to reorder point + EOQ</dd>
+              <dt>Overstocked</dt><dd>Stock is above reorder point + EOQ</dd>
+              <dt>Don’t reorder</dt><dd>The model predicts the item is obsolete</dd>
+            </dl>
+            <p class="small muted" style="margin-top:12px">Orders already placed but not yet received aren’t known, so check open orders before buying.</p>
+          </div>
+        </div>
+        <div class="panel">
+          <h2 style="margin-bottom:4px">Reorder settings</h2>
+          <p class="small muted" style="margin-bottom:16px">These change the plan straight away. No retraining needed.</p>
+          <form class="settings" id="ro-settings">
+            <label class="f">Service level<select name="svc"><option value="0.9">90%</option><option value="0.95">95%</option><option value="0.975">97.5%</option><option value="0.99">99%</option></select></label>
+            <label class="f">Cost per order (₱)<input name="orderCost" type="number" min="0" step="any"></label>
+            <label class="f">Holding cost (% of unit cost per year)<input name="holdPct" type="number" min="1" max="100" step="any"></label>
+            <label class="f">Default lead time (days)<input name="defLead" type="number" min="1" max="365"></label>
+            <label class="f">A items: first % of value<input name="abcA" type="number" min="1" max="98"></label>
+            <label class="f">B items: up to % of value<input name="abcB" type="number" min="2" max="99"></label>
+            <button class="btn primary" type="submit">Apply</button>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- CALENDAR -->
+    <section class="view" id="v-calendar" aria-labelledby="h-cal">
+      <div class="head">
+        <div><h1 id="h-cal">Sales pattern calendar</h1><p>Units sold on each day. Move between months and years to spot busy days, quiet days and seasons, and time your restocking.</p></div>
+      </div>
+      <div class="panel">
+        <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:16px">
+          <div class="calnav">
+            <button class="ar" id="cal-prev" aria-label="Previous month">‹</button>
+            <select id="cal-month" aria-label="Month"></select>
+            <select id="cal-year" aria-label="Year"></select>
+            <button class="ar" id="cal-next" aria-label="Next month">›</button>
+          </div>
+          <div class="calf">
+            <label class="small muted">Movement<select id="heat-move"></select></label>
+            <label class="small muted">Category<select id="heat-cat"></select></label>
+          </div>
+        </div>
+        <div class="facts" id="heat-facts"></div>
+        <div id="heat"></div>
+        <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center">
+          <div class="heat-scale"><span>Quiet</span><i></i><span>Busy</span><span>· relative to this month</span></div>
+          <span class="small muted" style="margin-top:12px">Click a day to see what sold. Dashed days are outside your data.</span>
+        </div>
+        <div id="cal-day" hidden style="margin-top:18px;border-top:1px solid var(--line);padding-top:14px"></div>
+      </div>
+    </section>
+
+    <!-- MODEL -->
+    <section class="view" id="v-model" aria-labelledby="h-md">
+      <div class="head">
+        <div><h1 id="h-md">Model performance</h1><p id="md-sub">Random forest evaluated on a held-out test set the model never saw during training.</p></div>
+      </div>
+      <div class="stack" id="md-body"></div>
+      <div class="panel" style="margin-top:16px">
+        <h2 style="margin-bottom:4px">Training settings</h2>
+        <p class="small muted" style="margin-bottom:16px">Change a setting and retrain to compare results.</p>
+        <form class="settings" id="settings">
+          <label class="f">Number of trees<select name="trees"><option>25</option><option>50</option><option selected>100</option><option>200</option><option>300</option></select></label>
+          <label class="f">Max tree depth<input name="maxDepth" type="number" min="2" max="30" value="10"></label>
+          <label class="f">Min items per leaf<input name="minLeaf" type="number" min="1" max="20" value="2"></label>
+          <label class="f">Test share<select name="testShare"><option value="0.2" selected>20%</option><option value="0.25">25%</option><option value="0.3">30%</option></select></label>
+          <label class="f">Random seed<input name="seed" type="number" value="42"></label>
+          <button class="btn primary" id="train" type="submit">Retrain model</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- DATA -->
+    <section class="view" id="v-data" aria-labelledby="h-dt">
+      <div class="head">
+        <div><h1 id="h-dt">Data</h1><p>Upload your inventory transaction history as a CSV. StockSense builds features per item, trains the model and classifies every item.</p></div>
+      </div>
+      <div class="stack">
+        <div class="drop" id="drop">
+          <h2>Upload transaction CSV</h2>
+          <p>Drop a file here, or choose one. Your data stays in this browser.</p>
+          <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+            <label class="btn primary" for="file" style="cursor:pointer">Choose CSV file</label>
+            <input id="file" type="file" accept=".csv,text/csv" hidden>
+            <button class="btn" id="use-sample">Use sample data</button>
+          </div>
+        </div>
+        <div id="data-err"></div>
+        <div class="grid g2">
+          <div class="panel"><h2 style="margin-bottom:12px">Current dataset</h2><dl class="kv" id="ds-info"></dl></div>
+          <div class="panel">
+            <h2 style="margin-bottom:4px">Labeling rules</h2>
+            <p class="small muted" id="rule-state" style="margin-bottom:14px"></p>
+            <form class="settings" id="rules" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr))">
+              <label class="f">Obsolete after no sale for (days)<input name="obsDays" type="number" min="30" max="1000" value="180"></label>
+              <label class="f">Fast-moving at sale days in last 90<input name="fastDays" type="number" min="1" max="90" value="24"></label>
+              <label class="f">Predict ahead (days)<select name="horizon"><option>30</option><option>60</option><option selected>90</option><option>180</option></select></label>
+              <button class="btn" type="submit">Apply and retrain</button>
+            </form>
+          </div>
+        </div>
+        <div class="panel">
+          <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:12px">
+            <h2>Expected columns</h2>
+            <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="dl-template" hidden>Download template</button><button class="btn" id="dl-sample" hidden>Download sample CSV</button></div>
+          </div>
+          <p class="small muted" style="margin-bottom:12px">One row per sale. Column names are matched loosely, so <code>sku</code>, <code>qty</code> or <code>stock</code> also work.</p>
+          <div class="scroll"><table>
+            <thead><tr><th>Column</th><th>Required</th><th>Meaning</th></tr></thead>
+            <tbody style="cursor:default">
+              <tr><td><code>date</code></td><td>Yes</td><td>Sale date, as YYYY-MM-DD or MM/DD/YYYY</td></tr>
+              <tr><td><code>item_id</code></td><td>Yes</td><td>SKU or item code</td></tr>
+              <tr><td><code>quantity</code></td><td>Yes</td><td>Units sold. Use 0 to list an item that never sold</td></tr>
+              <tr><td><code>item_name</code></td><td>No</td><td>Display name</td></tr>
+              <tr><td><code>category</code></td><td>No</td><td>Product group</td></tr>
+              <tr><td><code>stock_on_hand</code></td><td>No</td><td>Current units in stock; the last value per item counts. Enables days of cover and turnover</td></tr>
+              <tr><td><code>unit_cost</code></td><td>No</td><td>Cost per unit in pesos; used for stock value</td></tr>
+              <tr><td><code>lead_time_days</code></td><td>No</td><td>Days from placing an order to receiving it. Used for safety stock and reorder points; without it, the default on the Reorder page is used</td></tr>
+              <tr><td><code>supplier</code></td><td>No</td><td>Supplier or vendor name; groups the reorder plan</td></tr>
+              <tr><td><code>label</code></td><td>No</td><td>Validated category: Fast-moving, Slow-moving or Obsolete. Without it, the labeling rules are used</td></tr>
+              <tr><td><code>type</code></td><td>No</td><td>Transaction type; only rows marked as a sale or stock-out are counted</td></tr>
+            </tbody>
+          </table></div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<dialog class="drawer" id="drawer"><div class="dw" id="dw"></div></dialog>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(function(){
+"use strict";
+const CL=["Fast-moving","Slow-moving","Obsolete"], CK=["fast","slow","obs"];
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt=(n,d=0)=>n==null||!isFinite(n)?"—":Number(n).toLocaleString("en-PH",{maximumFractionDigits:d,minimumFractionDigits:d});
+const peso=n=>n==null?"—":"₱"+Math.round(n).toLocaleString("en-PH");
+const pct=(x,d=1)=>isFinite(x)?(x*100).toFixed(d)+"%":"—";
+const DAY=864e5;
+const dayStr=d=>new Date(d*DAY).toLocaleDateString("en-PH",{year:"numeric",month:"short",day:"numeric",timeZone:"UTC"});
+const iso=d=>new Date(d*DAY).toISOString().slice(0,10);
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch(e){return false}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
+function toast(msg){const t=$("#toast");t.textContent=msg;t.classList.add("on");clearTimeout(toast._t);toast._t=setTimeout(()=>t.classList.remove("on"),2800)}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+
+/* ---------- settings ---------- */
+const DEF={trees:100,maxDepth:10,minLeaf:2,testShare:0.2,seed:42,obsDays:180,fastDays:24,horizon:90,
+  svc:0.95,orderCost:500,holdPct:25,defLead:7,abcA:80,abcB:95};
+const MIN_HIST=180; // days of history needed before the cutoff to learn from the past
+let S=Object.assign({},DEF);
+try{Object.assign(S,JSON.parse(store.get("stocksense:settings")||"{}"))}catch(e){}
+
+/* ---------- CSV ---------- */
+function parseCSV(text){
+  const rows=[];let row=[],f="",q=false;
+  for(let i=0;i<text.length;i++){const c=text[i];
+    if(q){if(c==='"'){if(text[i+1]==='"'){f+='"';i++}else q=false}else f+=c}
+    else if(c==='"')q=true;
+    else if(c===","){row.push(f);f=""}
+    else if(c==="\n"){row.push(f);rows.push(row);row=[];f=""}
+    else if(c!=="\r")f+=c}
+  if(f!==""||row.length){row.push(f);rows.push(row)}
+  return rows.filter(r=>!(r.length===1&&r[0].trim()===""));
+}
+const csvCell=v=>{v=v==null?"":String(v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+const toCSV=(header,rows)=>[header,...rows].map(r=>r.map(csvCell).join(",")).join("\n");
+
+const ALIAS={id:["item_id","sku","item_code","code","product_id","product_code","id"],name:["item_name","name","product","product_name","description","item"],
+  date:["date","transaction_date","sale_date","txn_date","trans_date"],qty:["quantity","qty","quantity_sold","units","qty_sold","units_sold"],
+  category:["category","group","department","product_category"],cost:["unit_cost","cost","unit_price","price"],
+  stock:["stock_on_hand","stock","on_hand","soh","current_stock","stock_qty"],label:["label","class","movement","movement_class","fsn","fsn_class"],
+  type:["type","transaction_type","txn_type"],lead:["lead_time_days","lead_time","leadtime","lead_days","lt_days"],
+  supplier:["supplier","vendor","supplier_name","vendor_name"]};
+function mapCols(h){const n=h.map(x=>x.trim().toLowerCase().replace(/[\s-]+/g,"_"));const m={};for(const[k,al]of Object.entries(ALIAS)){for(const a of al){const i=n.indexOf(a);if(i>=0){m[k]=i;break}}}return m}
+function parseDate(s){s=String(s||"").trim();let m;
+  if(m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/))return Math.floor(Date.UTC(+m[1],m[2]-1,+m[3])/DAY);
+  if(m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/))return Math.floor(Date.UTC(+m[3],m[1]-1,+m[2])/DAY);
+  const t=Date.parse(s);return isFinite(t)?Math.floor(t/DAY):null}
+const num=s=>{const v=parseFloat(String(s??"").replace(/[₱,\s]/g,""));return isFinite(v)?v:null};
+function normLabel(s){s=String(s||"").trim().toLowerCase();if(!s)return null;
+  if(/^f\b|fast/.test(s))return 0;if(/^s\b|slow/.test(s))return 1;if(/^[on]\b|obs|non|dead/.test(s))return 2;return null}
+
+function buildDataset(header,rows,source){
+  const m=mapCols(header);const miss=[];
+  if(m.date==null)miss.push("date");if(m.qty==null)miss.push("quantity");if(m.id==null&&m.name==null)miss.push("item_id");
+  if(miss.length)throw new Error("Missing required column"+(miss.length>1?"s":"")+": "+miss.join(", ")+". Found: "+header.join(", "));
+  const items=new Map();let minD=Infinity,maxD=-Infinity,skipped=0,used=0;
+  for(const r of rows){
+    const id=String((m.id!=null?r[m.id]:r[m.name])||"").trim();
+    const d=parseDate(r[m.date]),q=num(r[m.qty]);
+    if(!id||d==null||q==null){skipped++;continue}
+    if(m.type!=null){const t=String(r[m.type]||"").toLowerCase();if(t&&!/sale|sold|out|issue|dispatch/.test(t))continue}
+    let it=items.get(id);
+    if(!it){it={id,name:id,category:"",cost:null,stock:null,label:null,lead:null,supplier:"",sales:new Map()};items.set(id,it)}
+    if(m.lead!=null){const c=num(r[m.lead]);if(c!=null&&c>=0)it.lead=c}
+    if(m.supplier!=null&&String(r[m.supplier]||"").trim())it.supplier=String(r[m.supplier]).trim();
+    if(m.name!=null&&String(r[m.name]||"").trim())it.name=String(r[m.name]).trim();
+    if(m.category!=null&&String(r[m.category]||"").trim())it.category=String(r[m.category]).trim();
+    if(m.cost!=null){const c=num(r[m.cost]);if(c!=null)it.cost=c}
+    if(m.stock!=null){const c=num(r[m.stock]);if(c!=null)it.stock=c}
+    if(m.label!=null){const L=normLabel(r[m.label]);if(L!=null)it.label=L}
+    if(q>0)it.sales.set(d,(it.sales.get(d)||0)+q);
+    if(d<minD)minD=d;if(d>maxD)maxD=d;used++;
+  }
+  if(!items.size)throw new Error("No usable rows. Check that dates and quantities are filled in.");
+  const list=[...items.values()];
+  return{items:list,minD,maxD,ref:maxD,rows:used,skipped,source,
+    hasStock:list.some(i=>i.stock!=null),hasCost:list.some(i=>i.cost!=null),hasLabel:list.some(i=>i.label!=null),
+    hasLead:list.some(i=>i.lead!=null),hasSupplier:list.some(i=>i.supplier)};
+}
+
+/* ---------- features ---------- */
+const FEATS=[
+  {k:"dsl",label:"Days since last sale",rule:true},{k:"q30",label:"Units sold, last 30 days"},{k:"q90",label:"Units sold, last 90 days"},
+  {k:"q180",label:"Units sold, last 180 days"},{k:"q365",label:"Units sold, last 365 days"},{k:"t90",label:"Sale days, last 90 days",rule:true},
+  {k:"t365",label:"Sale days, last 365 days"},{k:"am12",label:"Active months of last 12"},{k:"trend",label:"Trend, last 90 vs prior 90 days"},
+  {k:"cv",label:"Month-to-month variability"},{k:"age",label:"Days since first sale"},
+  {k:"cover",label:"Days of stock cover",stock:true},{k:"turn",label:"Annual stock turnover",stock:true}];
+function featurize(it,ref,minD){
+  let dsl=null,first=null,q30=0,q90=0,q180=0,q365=0,t90=0,t365=0,prior=0,sq90=0;const win=new Array(18).fill(0);
+  for(const[d,q]of it.sales){const a=ref-d;if(a<0)continue;
+    if(dsl==null||a<dsl)dsl=a;if(first==null||d<first)first=d;
+    if(a<30)q30+=q;if(a<90){q90+=q;t90++;sq90+=q*q}else if(a<180)prior+=q;if(a<180)q180+=q;if(a<365){q365+=q;t365++}
+    const w=Math.floor(a/30);if(w<18)win[w]+=q}
+  if(dsl==null)dsl=ref-minD+1;
+  const l12=win.slice(0,12),mean=l12.reduce((a,b)=>a+b,0)/12,sd=Math.sqrt(l12.reduce((a,b)=>a+(b-mean)**2,0)/12);
+  const daily=q90/90;
+  const cover=it.stock==null?null:(daily>0?Math.min(it.stock/daily,999):999);
+  return{dsl,q30,q90,q180,q365,t90,t365,am12:l12.filter(x=>x>0).length,trend:(q90+1)/(prior+1),
+    cv:mean>0?sd/mean:0,age:first==null?0:ref-first,cover,turn:it.stock==null?null:q365/Math.max(it.stock,1),win,
+    sd90:Math.sqrt(Math.max(0,sq90/90-daily*daily))}; // daily demand spread over the last 90 days, zero days included (not a model feature)
+}
+const ruleLabel=f=>f.dsl>=S.obsDays?2:(f.t90>=S.fastDays?0:1);
+
+/* ---------- random forest ---------- */
+function gini(c,n){if(!n)return 0;let s=1;for(let k=0;k<3;k++){const p=c[k]/n;s-=p*p}return s}
+function buildTree(X,y,idx,depth,o,rng,imp){
+  const c=[0,0,0];for(const i of idx)c[y[i]]++;const n=idx.length,g=gini(c,n);
+  const leaf=()=>({p:c.map(v=>v/n)});
+  if(depth>=o.maxDepth||n<2*o.minLeaf||g===0)return leaf();
+  const P=X[0].length,feats=[];const pool=[...Array(P).keys()];
+  for(let k=0;k<o.mtry&&pool.length;k++)feats.push(pool.splice(Math.floor(rng()*pool.length),1)[0]);
+  let best=null;
+  for(const f of feats){
+    const s=idx.slice().sort((a,b)=>X[a][f]-X[b][f]);const L=[0,0,0],R=c.slice();
+    for(let j=0;j<n-1;j++){const cy=y[s[j]];L[cy]++;R[cy]--;
+      const v=X[s[j]][f],v2=X[s[j+1]][f];if(v===v2)continue;
+      const nl=j+1,nr=n-nl;if(nl<o.minLeaf||nr<o.minLeaf)continue;
+      const sc=(nl*gini(L,nl)+nr*gini(R,nr))/n;
+      if(!best||sc<best.sc)best={sc,f,t:(v+v2)/2}}}
+  if(!best||best.sc>=g-1e-12)return leaf();
+  imp[best.f]+=n*(g-best.sc);
+  const Li=[],Ri=[];for(const i of idx)(X[i][best.f]<=best.t?Li:Ri).push(i);
+  return{f:best.f,t:best.t,l:buildTree(X,y,Li,depth+1,o,rng,imp),r:buildTree(X,y,Ri,depth+1,o,rng,imp)};
+}
+function treePredict(t,x){while(!t.p)t=x[t.f]<=t.t?t.l:t.r;return t.p}
+function trainForest(X,y,o){
+  const rng=mulberry32(o.seed),n=X.length,P=X[0].length,imp=new Array(P).fill(0),trees=[];
+  const oob=X.map(()=>[0,0,0]);
+  for(let b=0;b<o.trees;b++){
+    const idx=new Array(n),inb=new Uint8Array(n);
+    for(let i=0;i<n;i++){const j=Math.floor(rng()*n);idx[i]=j;inb[j]=1}
+    const t=buildTree(X,y,idx,0,o,rng,imp);trees.push(t);
+    for(let i=0;i<n;i++)if(!inb[i]){const p=treePredict(t,X[i]);for(let k=0;k<3;k++)oob[i][k]+=p[k]}}
+  let oc=0,on=0;for(let i=0;i<n;i++){const s=oob[i][0]+oob[i][1]+oob[i][2];if(s>0){on++;if(argmax(oob[i])===y[i])oc++}}
+  const tot=imp.reduce((a,b)=>a+b,0)||1;
+  // out-of-bag vote share per training item: only the trees that never saw it get a vote
+  const oobP=oob.map(v=>{const s=v[0]+v[1]+v[2];return s>0?v.map(x=>x/s):null});
+  return{trees,importance:imp.map(v=>v/tot),oob:on?oc/on:NaN,oobP};
+}
+// one tree on all training items, considering every feature at each split: the forest without bagging or voting
+function trainTree(X,y,o){const P=X[0].length;return buildTree(X,y,X.map((_,i)=>i),0,Object.assign({},o,{mtry:P}),mulberry32(o.seed),new Array(P).fill(0))}
+function shuffle(a,rng){for(let i=a.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+// score the forest and three simpler methods on the same test items
+function compare(train,test,o,mode,model){
+  const X=train.map(e=>e.x),y=train.map(e=>e.label),yt=test.map(e=>e.label);
+  model=model||trainForest(X,y,o);
+  const tree=trainTree(X,y,o);
+  const cnt=[0,0,0];y.forEach(v=>cnt[v]++);const maj=argmax(cnt);
+  return{model,maj,
+    rf:evaluate(yt,test.map(e=>argmax(forestProba(model,e.x)))),
+    dt:evaluate(yt,test.map(e=>argmax(treePredict(tree,e.x)))),
+    rl:mode==="rules"?null:evaluate(yt,test.map(e=>ruleLabel(e.f))),
+    mj:evaluate(yt,test.map(()=>maj))};
+}
+function forestProba(m,x){const p=[0,0,0];for(const t of m.trees){const q=treePredict(t,x);for(let k=0;k<3;k++)p[k]+=q[k]}return p.map(v=>v/m.trees.length)}
+function argmax(a){let b=0;for(let i=1;i<a.length;i++)if(a[i]>a[b])b=i;return b}
+function evaluate(yt,yp){
+  const cm=[[0,0,0],[0,0,0],[0,0,0]];yt.forEach((t,i)=>cm[t][yp[i]]++);
+  const per=[0,1,2].map(k=>{const tp=cm[k][k],fp=cm[0][k]+cm[1][k]+cm[2][k]-tp,fn=cm[k][0]+cm[k][1]+cm[k][2]-tp;
+    const pr=tp+fp?tp/(tp+fp):0,rc=tp+fn?tp/(tp+fn):0;return{pr,rc,f1:pr+rc?2*pr*rc/(pr+rc):0,support:tp+fn}});
+  const present=per.filter(p=>p.support>0);
+  const avg=k=>present.reduce((a,p)=>a+p[k],0)/(present.length||1);
+  return{cm,per,acc:yt.length?yt.filter((t,i)=>t===yp[i]).length/yt.length:NaN,mp:avg("pr"),mr:avg("rc"),mf:avg("f1"),n:yt.length};
+}
+
+/* ---------- pipeline ---------- */
+let DS=null,R=null;
+/* Three ways to get labels:
+   given  - the data has a label column. Features and labels both describe today.
+   ahead  - no labels, enough history. Features come from sales up to H days ago and the label is the
+            rule category today, so the model learns to predict H days ahead without seeing the rule's inputs.
+   rules  - no labels, short history. Rule labels from the same sales, minus the two features the rules use. */
+const firstSale=it=>{let m=Infinity;for(const d of it.sales.keys())if(d<m)m=d;return m===Infinity?-Infinity:m};
+function run(){
+  const t0=performance.now(),H=+S.horizon;
+  const mode=DS.hasLabel?"given":(DS.ref-H-DS.minD>=MIN_HIST?"ahead":"rules");
+  const feats=FEATS.filter(f=>f.stock?(DS.hasStock&&mode!=="ahead"):!(mode==="rules"&&f.rule));
+  const vec=f=>feats.map(d=>f[d.k]??0);
+  const rows=DS.items.map(it=>{const f=featurize(it,DS.ref,DS.minD);
+    return{it,f,x:vec(f),label:mode==="given"?it.label:ruleLabel(f)}});
+  const cutoff=mode==="ahead"?DS.ref-H:DS.ref;
+  // training examples: one per labeled item, with the features the model learns from
+  const ex=mode==="ahead"
+    ?rows.filter(r=>firstSale(r.it)<=cutoff).map(r=>{const f=featurize(r.it,cutoff,DS.minD);return{row:r,f,x:vec(f),label:r.label}})
+    :rows.filter(r=>r.label!=null).map(r=>({row:r,f:r.f,x:r.x,label:r.label}));
+  const classes=new Set(ex.map(e=>e.label));
+  if(ex.length<12||classes.size<2){R={mode,H,cutoff,error:ex.length<12?`Only ${ex.length} labeled items. The model needs at least 12 to train and test.`:"All labeled items fall in one category, so there is nothing to tell apart. Adjust the labeling rules or add labels.",rows,feats};render();return}
+  // stratified split
+  const rng=mulberry32(S.seed+1),train=[],test=[];
+  for(const k of [0,1,2]){const g=shuffle(ex.filter(e=>e.label===k),rng);
+    const nt=g.length>=2?Math.max(1,Math.round(g.length*S.testShare)):0;g.forEach((e,i)=>{e.split=i<nt?"test":"train";(i<nt?test:train).push(e)})}
+  const o={trees:+S.trees,maxDepth:+S.maxDepth,minLeaf:+S.minLeaf,seed:+S.seed,mtry:Math.max(1,Math.round(Math.sqrt(feats.length)))};
+  const model=trainForest(train.map(e=>e.x),train.map(e=>e.label),o);
+  train.forEach((e,i)=>e.oobP=model.oobP[i]);
+  for(const r of rows){r.proba=forestProba(model,r.x);r.basis=mode==="ahead"?"ahead":"forest";r.split=null}
+  for(const e of ex){const r=e.row;r.split=e.split;
+    // a training item would be judged by trees that memorised it, so use only the trees that never saw it
+    if(mode!=="ahead"){if(e.split==="test")r.basis="test";else if(e.oobP){r.proba=e.oobP;r.basis="oob"}}}
+  for(const r of rows){r.pred=argmax(r.proba);r.conf=r.proba[r.pred];
+    r.value=r.it.stock!=null&&r.it.cost!=null?r.it.stock*r.it.cost:null}
+  const cmp=compare(train,test,o,mode,model);
+  R={mode,H,cutoff,rows,feats,ex,model,ev:cmp.rf,cmp,cv:null,nTrain:train.length,nTest:test.length,nLab:ex.length,ms:performance.now()-t0,o};
+  plan();render();
+}
+
+/* ---------- ABC analysis and reorder plan (no retraining needed) ---------- */
+const Z={"0.9":1.2816,"0.95":1.6449,"0.975":1.96,"0.99":2.3263};
+const ST={now:{t:"Order now",c:"now",o:0},soon:{t:"Order soon",c:"soon",o:1},ok:{t:"Enough stock",c:"",o:2},over:{t:"Overstocked",c:"over",o:3},
+  clear:{t:"Don’t reorder, clear stock",c:"clear",o:4},stop:{t:"Don’t reorder",c:"",o:5},nodemand:{t:"No recent sales",c:"",o:6},nostock:{t:"Needs stock count",c:"",o:7}};
+const pill=s=>`<span class="pill ${ST[s].c}">${ST[s].t}</span>`;
+const ABC="ABC";
+function plan(){
+  if(!R||!R.rows)return;
+  // ABC: rank by yearly sales value at cost (units if there is no cost), A = first abcA%, B = up to abcB%
+  const val=r=>r.f.q365*(DS.hasCost?(r.it.cost??0):1);
+  const ranked=R.rows.slice().sort((a,b)=>val(b)-val(a)),tot=ranked.reduce((a,r)=>a+val(r),0)||1;
+  let cum=0;
+  for(const r of ranked){const v=val(r),before=cum/tot;cum+=v;r.annual=v;r.abc=v<=0?2:before<S.abcA/100?0:before<S.abcB/100?1:2}
+  const z=Z[String(S.svc)]||1.6449,oc=+S.orderCost,h=+S.holdPct/100;
+  for(const r of R.rows){
+    const f=r.f,d=f.q90/90,L=r.it.lead??+S.defLead,st=r.it.stock,cost=r.it.cost;
+    const p={d,sd:f.sd90,L,leadDefault:r.it.lead==null};
+    p.ss=z*p.sd*Math.sqrt(L);
+    p.rop=d*L+p.ss;
+    p.eoq=cost>0&&d>0&&h>0?Math.sqrt(2*d*365*oc/(cost*h)):null;
+    p.max=p.rop+(p.eoq??d*30); // without a cost, an order covers 30 days
+    if(r.pred===2)p.status=st>0?"clear":"stop";
+    else if(d<=0)p.status="nodemand";
+    else if(st==null)p.status="nostock";
+    else if(st<=p.rop)p.status="now";
+    else if(st<=p.rop+d*7)p.status="soon";
+    else if(st>p.max)p.status="over";
+    else p.status="ok";
+    p.qty=p.status==="now"||p.status==="soon"?Math.max(1,Math.ceil(p.max-st)):null;
+    p.cost=p.qty!=null&&cost!=null?p.qty*cost:null;
+    p.excess=p.status==="over"&&cost!=null?(st-p.max)*cost:null;
+    p.days=st!=null&&d>0?(st-p.rop)/d:null; // days until the reorder point is reached
+    r.plan=p}
+}
+
+/* k-fold cross-validation: every labeled item is tested exactly once */
+let cvK=5;
+async function runCV(k){
+  const R0=R;if(!R0||!R0.ex)return;
+  const rng=mulberry32(S.seed+7),fold=new Map();
+  for(const c of [0,1,2])shuffle(R0.ex.filter(e=>e.label===c),rng).forEach((e,i)=>fold.set(e,i%k));
+  const res=[],btn=$("#cv-run");
+  for(let f=0;f<k;f++){
+    if(btn){btn.disabled=true;btn.textContent=`Fold ${f+1} of ${k}…`}
+    await new Promise(r=>setTimeout(r,20));
+    if(R!==R0)return; // retrained meanwhile
+    const tr=R0.ex.filter(e=>fold.get(e)!==f),te=R0.ex.filter(e=>fold.get(e)===f);
+    if(!te.length||new Set(tr.map(e=>e.label)).size<2)continue;
+    res.push(compare(tr,te,Object.assign({},R0.o,{seed:R0.o.seed+f}),R0.mode));
+  }
+  const sum={};
+  for(const m of ["rf","dt","rl","mj"]){if(!res.length||!res[0][m])continue;
+    const stat=key=>{const v=res.map(r=>r[m][key]),mu=v.reduce((a,b)=>a+b,0)/v.length;return{mu,sd:Math.sqrt(v.reduce((a,b)=>a+(b-mu)**2,0)/Math.max(1,v.length-1))}};
+    sum[m]={acc:stat("acc"),f1:stat("mf")}}
+  R0.cv={k,folds:res.length,sum};
+  renderModel();toast(res.length?`${k}-fold cross-validation: ${pct(sum.rf.acc.mu)} mean accuracy`:"Not enough items for cross-validation.");
+}
+
+/* ---------- rendering ---------- */
+function badge(k){return `<span class="badge ${CK[k]}">${CL[k]}</span>`}
+function render(){renderOverview();renderItems();renderReorder();renderHeat();renderModel();renderData()}
+const tile=(k,v,h)=>`<div class="panel metric"><div class="k">${k}</div><div class="v">${v}</div>${h?`<div class="small muted" style="margin-top:4px">${h}</div>`:""}</div>`;
+
+function renderOverview(){
+  const sub=$("#ov-sub");
+  if(!R||R.error){sub.textContent=R?R.error:"Loading…";["#cats","#act-reorder","#act-tied","#monthly","#strip-legend","#abcm","#abc-sub"].forEach(s=>$(s).innerHTML="");$("#strip").innerHTML="";return}
+  const rows=R.rows,N=rows.length;
+  sub.textContent=(R.mode==="ahead"
+    ?`${fmt(N)} items, each predicted ${R.H} days ahead from ${fmt(DS.rows)} transactions up to ${dayStr(DS.ref)}.`
+    :`${fmt(N)} items classified from ${fmt(DS.rows)} transactions up to ${dayStr(DS.ref)}.`)+` Test accuracy ${pct(R.ev.acc)} with a ${R.o.trees}-tree random forest.`;
+  // strip
+  const sorted=rows.slice().sort((a,b)=>a.pred-b.pred||b.conf-a.conf);
+  R.strip=sorted;
+  const gap=N<400?0.18:0;
+  $("#strip").setAttribute("viewBox",`0 0 ${N} 1`);
+  $("#strip").innerHTML=sorted.map((r,i)=>`<rect x="${i+gap/2}" y="0" width="${1-gap}" height="1" fill="var(--${CK[r.pred]})" opacity="${(0.25+0.75*Math.max(0,(r.conf-0.34)/0.66)).toFixed(2)}" shape-rendering="crispEdges"/>`).join("");
+  const counts=[0,1,2].map(k=>rows.filter(r=>r.pred===k).length);
+  $("#strip-legend").innerHTML=counts.map((c,k)=>c?`<div style="flex:${c} 1 0;color:var(--${CK[k]})"><b>${fmt(c)}</b><span style="color:var(--muted)">${CL[k]}</span></div>`:"").join("");
+  // category panels
+  const meaning=["Sells steadily. Replenish on schedule so it never runs out.","Sells occasionally. Reduce reorder quantities and watch the trend.","Has stopped selling. Clear, bundle or write off the remaining stock."];
+  $("#cats").innerHTML=[0,1,2].map(k=>{const g=rows.filter(r=>r.pred===k);const val=g.reduce((a,r)=>a+(r.value||0),0);
+    const med=a=>{if(!a.length)return null;a=a.slice().sort((x,y)=>x-y);return a[Math.floor(a.length/2)]};
+    return `<div class="panel"><div class="cat ${CK[k]}"><h3>${CL[k]}</h3><div class="num">${fmt(g.length)}</div><p>${pct(g.length/N,0)} of items. ${meaning[k]}</p>
+    <dl>${DS.hasStock&&DS.hasCost?`<dt>Stock value</dt><dd>${peso(val)}</dd>`:""}
+    <dt>Median days since last sale</dt><dd>${fmt(med(g.map(r=>r.f.dsl)))}</dd>
+    <dt>Units sold, last 90 days</dt><dd>${fmt(g.reduce((a,r)=>a+r.f.q90,0))}</dd></dl></div></div>`}).join("");
+  // actions
+  const li=(r,val,sub)=>`<li data-id="${esc(r.it.id)}"><span class="nm">${esc(r.it.name)}</span><span class="sub">${sub}</span><span class="val">${val}</span></li>`;
+  const ro=$("#act-reorder"),ti=$("#act-tied");
+  if(DS.hasStock){
+    const a=rows.filter(r=>r.plan.status==="now"||r.plan.status==="soon").sort((x,y)=>x.plan.days-y.plan.days||y.annual-x.annual).slice(0,6);
+    ro.innerHTML=a.length?a.map(r=>li(r,`Order ${fmt(r.plan.qty)}`,`${fmt(r.it.stock)} in stock, reorder point ${fmt(Math.ceil(r.plan.rop))}, ${ABC[r.abc]} item`)).join(""):`<li class="empty">Nothing is at its reorder point.</li>`;
+  }else ro.innerHTML=`<li class="empty">Add a <code>stock_on_hand</code> column to see what to reorder.</li>`;
+  // ABC × movement
+  const tv=rows.reduce((a,r)=>a+r.annual,0)||1,sv=DS.hasStock&&DS.hasCost;
+  const hint=[["Keep in stock, review often","Check for lumpy demand","Find out why it stopped"],["Standard reorder","Order smaller amounts","Clear or bundle"],["Order in bulk, less often","Order only on request","Clear or write off"]];
+  $("#abc-sub").textContent=`ABC ranks items by ${DS.hasCost?"yearly sales value (units sold in the last 365 days × unit cost)":"units sold in the last 365 days. Add a unit_cost column to rank by value"}: A items make up the first ${S.abcA}%, B items up to ${S.abcB}%, C items the rest. Columns are the predicted movement.`;
+  let g=`<div class="h"></div>${CL.map(c=>`<div class="h">${c}</div>`).join("")}`;
+  for(const a of [0,1,2]){const ra=rows.filter(r=>r.abc===a);
+    g+=`<div class="h rh"><b style="font-size:16px;color:var(--ink)">${ABC[a]}</b><br>${fmt(ra.length)} items<br>${pct(ra.reduce((s,r)=>s+r.annual,0)/tv,0)} of ${DS.hasCost?"value":"units"}</div>`;
+    for(const k of [0,1,2]){const c=ra.filter(r=>r.pred===k),sh=c.reduce((s,r)=>s+r.annual,0)/tv;
+      g+=`<div class="c" style="background:color-mix(in srgb, var(--${CK[k]}) ${Math.min(90,Math.round(8+sh*120))}%, var(--paper));color:${sh>0.35?"var(--on-accent)":"var(--ink)"}"><b>${fmt(c.length)}</b><span>${pct(sh,0)} of ${DS.hasCost?"value":"units"}${sv?` · ${peso(c.reduce((s,r)=>s+(r.value||0),0))} in stock`:""}</span><em>${hint[a][k]}</em></div>`}}
+  $("#abcm").innerHTML=g;
+  if(DS.hasStock&&DS.hasCost){
+    const b=rows.filter(r=>r.pred>0&&r.value>0).sort((x,y)=>y.value-x.value).slice(0,6);
+    ti.innerHTML=b.length?b.map(r=>li(r,peso(r.value),`${CL[r.pred]}, last sold ${fmt(r.f.dsl)} days ago`)).join(""):`<li class="empty">No slow-moving or obsolete stock.</li>`;
+  }else ti.innerHTML=`<li class="empty">Add <code>stock_on_hand</code> and <code>unit_cost</code> columns to see stock value.</li>`;
+  // monthly chart
+  const refDate=new Date(DS.ref*DAY),refM=refDate.getUTCFullYear()*12+refDate.getUTCMonth(),months=12;
+  const tot=Array.from({length:months},()=>[0,0,0]);
+  for(const r of rows)for(const[d,q]of r.it.sales){const dt=new Date(d*DAY),mk=dt.getUTCFullYear()*12+dt.getUTCMonth(),i=months-1-(refM-mk);if(i>=0&&i<months)tot[i][r.pred]+=q}
+  const max=Math.max(1,...tot.map(t=>t[0]+t[1]+t[2]));const W=720,H=220,pl=48,pb=26,bw=(W-pl)/months;
+  const ticks=niceTicks(max);
+  let svg=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Monthly units sold by category">`;
+  for(const t of ticks){const y=(H-pb)-(t/ticks[ticks.length-1])*(H-pb-8);svg+=`<line x1="${pl}" x2="${W}" y1="${y}" y2="${y}" stroke="var(--line)"/><text x="${pl-8}" y="${y+4}" text-anchor="end" font-size="11" fill="var(--muted)">${fmt(t)}</text>`}
+  const top=ticks[ticks.length-1];
+  tot.forEach((t,i)=>{let y=H-pb;const x=pl+i*bw+bw*0.18,w=bw*0.64;
+    for(const k of [0,1,2]){const h=t[k]/top*(H-pb-8);if(h>0){y-=h;svg+=`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="var(--${CK[k]})"><title>${CL[k]}: ${fmt(t[k])} units</title></rect>`}}
+    const mk=refM-(months-1-i),lab=new Date(Date.UTC(Math.floor(mk/12),mk%12,1)).toLocaleDateString("en-PH",{month:"short",timeZone:"UTC"});
+    svg+=`<text x="${x+w/2}" y="${H-8}" text-anchor="middle" font-size="11" fill="var(--muted)">${lab}</text>`});
+  $("#monthly").innerHTML=svg+"</svg>";
+}
+function niceTicks(max){const raw=max/4,mag=Math.pow(10,Math.floor(Math.log10(raw))),st=[1,2,2.5,5,10].map(s=>s*mag).find(s=>s>=raw);const t=[];for(let v=0;v<=max+st*0.999;v+=st)t.push(v);if(t[t.length-1]<max)t.push(t[t.length-1]+st);return t}
+
+/* strip hover */
+(function(){const svg=$("#strip"),tip=$("#tip");
+  const at=e=>{if(!R||!R.strip)return null;const b=svg.getBoundingClientRect();const i=Math.floor((e.clientX-b.left)/b.width*R.strip.length);return R.strip[Math.max(0,Math.min(R.strip.length-1,i))]};
+  svg.addEventListener("mousemove",e=>{const r=at(e);if(!r)return;const b=svg.getBoundingClientRect();
+    tip.style.display="block";tip.style.left=Math.max(60,Math.min(b.width-60,e.clientX-b.left))+"px";
+    tip.textContent=`${r.it.name} · ${CL[r.pred]} · ${pct(r.conf,0)}`});
+  svg.addEventListener("mouseleave",()=>tip.style.display="none");
+  svg.addEventListener("click",e=>{const r=at(e);if(r)openItem(r.it.id)});
+})();
+document.addEventListener("click",e=>{const li=e.target.closest("li[data-id],tr[data-id]");if(li)openItem(li.dataset.id)});
+
+/* items table */
+let F={q:"",f:"all",sort:"pred",dir:1};
+const COLS=[{k:"name",t:"Item",get:r=>r.it.name.toLowerCase()},{k:"cat",t:"Category",get:r=>r.it.category.toLowerCase()},
+  {k:"pred",t:"Predicted",get:r=>r.pred},{k:"conf",t:"Confidence",get:r=>r.conf,n:1},{k:"label",t:"Label",get:r=>r.label??9},
+  {k:"abc",t:"ABC",get:r=>r.abc},
+  {k:"dsl",t:"Days since sale",get:r=>r.f.dsl,n:1},{k:"q90",t:"Units, 90 days",get:r=>r.f.q90,n:1},
+  {k:"stock",t:"In stock",get:r=>r.it.stock??-1,n:1,stock:1},{k:"cover",t:"Days of cover",get:r=>r.f.cover??-1,n:1,stock:1}];
+function renderItems(){
+  const tbl=$("#tbl"),note=$("#tbl-note");
+  if(!R||R.error){tbl.innerHTML="";note.textContent=R?R.error:"";return}
+  const ahead=R.mode==="ahead";
+  $("#it-sub").textContent=ahead
+    ?`Expected movement category ${R.H} days after ${dayStr(DS.ref)}, next to the category the labeling rules give each item today.`
+    :"Predicted movement category for every item, with the model’s vote share as confidence. Items the model trained on are judged only by the trees that never saw them, so their predictions are as honest as the test items’.";
+  $("#chips [data-f=dis]").textContent=ahead?"Expected to change":"Differs from label";
+  const T=ahead?{pred:`In ${R.H} days`,label:"Today"}:{};
+  const cols=COLS.filter(c=>!c.stock||DS.hasStock);
+  const q=F.q.trim().toLowerCase();
+  let rows=R.rows.filter(r=>(F.f==="all"||(F.f==="dis"?r.label!=null&&r.label!==r.pred:r.pred===+F.f))&&
+    (!q||r.it.name.toLowerCase().includes(q)||r.it.id.toLowerCase().includes(q)||r.it.category.toLowerCase().includes(q)));
+  const c=COLS.find(c=>c.k===F.sort)||COLS[3];
+  rows.sort((a,b)=>{const x=c.get(a),y=c.get(b);return(x<y?-1:x>y?1:0)*(c.n?-F.dir:F.dir)||b.conf-a.conf});
+  const shown=rows.slice(0,400);
+  tbl.innerHTML=`<thead><tr>${cols.map(c=>`<th class="sort${c.n?" n":""}" data-k="${c.k}" ${F.sort===c.k?`aria-sort="${(c.n?-F.dir:F.dir)>0?"ascending":"descending"}"`:""} tabindex="0">${T[c.k]||c.t}${F.sort===c.k?((c.n?-F.dir:F.dir)>0?" ↑":" ↓"):""}</th>`).join("")}</tr></thead>
+  <tbody>${shown.map(r=>`<tr data-id="${esc(r.it.id)}">
+    <td class="nm"><b style="font-weight:500">${esc(r.it.name)}</b><br><span class="small muted">${esc(r.it.id)}</span></td>
+    <td>${esc(r.it.category||"—")}</td><td>${badge(r.pred)}</td>
+    <td class="n"><span class="conf"><i style="width:${(r.conf*100).toFixed(0)}%"></i></span>${pct(r.conf,0)}</td>
+    <td>${r.label==null?"—":(r.label===r.pred?CL[r.label]:`<span class="flag">${CL[r.label]}</span>`)}${r.split==="test"&&!ahead?' <span class="small muted">test</span>':""}</td>
+    <td>${ABC[r.abc]}</td><td class="n">${fmt(r.f.dsl)}</td><td class="n">${fmt(r.f.q90)}</td>
+    ${DS.hasStock?`<td class="n">${fmt(r.it.stock)}</td><td class="n">${r.f.cover==null?"—":r.f.cover>=999?"999+":fmt(r.f.cover)}</td>`:""}</tr>`).join("")}</tbody>`;
+  note.textContent=rows.length?(rows.length>shown.length?`Showing ${shown.length} of ${fmt(rows.length)} items. Search to narrow the list.`:`${fmt(rows.length)} items.`)+(DS.hasLabel?"":ahead?" “Today” is the labeling rules on the Data page applied to current sales.":" Labels come from the labeling rules on the Data page."):"No items match. Clear the search or pick another filter.";
+}
+$("#q").addEventListener("input",e=>{F.q=e.target.value;renderItems()});
+$("#chips").addEventListener("click",e=>{const b=e.target.closest(".chip");if(!b)return;F.f=b.dataset.f;$$(".chip").forEach(x=>x.setAttribute("aria-pressed",x===b));renderItems()});
+const sortBy=th=>{const k=th.dataset.k;if(F.sort===k)F.dir*=-1;else{F.sort=k;F.dir=1}renderItems()};
+$("#tbl").addEventListener("click",e=>{const th=e.target.closest("th.sort");if(th){e.stopPropagation();sortBy(th)}});
+$("#tbl").addEventListener("keydown",e=>{const th=e.target.closest("th.sort");if(th&&(e.key==="Enter"||e.key===" ")){e.preventDefault();sortBy(th)}});
+
+/* reorder view */
+let RF={q:"",f:"order",sort:"st",dir:1};
+const RCOLS=[{k:"name",t:"Item",get:r=>r.it.name.toLowerCase()},{k:"pred",t:"Movement",get:r=>r.pred},{k:"abc",t:"ABC",get:r=>r.abc},
+  {k:"sup",t:"Supplier",get:r=>r.it.supplier.toLowerCase(),sup:1},{k:"stock",t:"In stock",get:r=>r.it.stock??-1,n:1},
+  {k:"d",t:"Sold per day",get:r=>r.plan.d,n:1},{k:"L",t:"Lead time",get:r=>r.plan.L,n:1},{k:"ss",t:"Safety stock",get:r=>r.plan.ss,n:1},
+  {k:"rop",t:"Reorder point",get:r=>r.plan.rop,n:1},{k:"eoq",t:"EOQ",get:r=>r.plan.eoq??-1,n:1},{k:"qty",t:"Order",get:r=>r.plan.qty??-1,n:1},
+  {k:"val",t:"Order value",get:r=>r.plan.cost??-1,n:1,cost:1},
+  {k:"st",t:"Status",get:r=>ST[r.plan.status].o*1e9+Math.max(-1e8,Math.min(1e8,r.plan.days??0))}];
+const RFILT={order:p=>p.status==="now"||p.status==="soon",over:p=>p.status==="over",clear:p=>p.status==="clear",all:()=>true};
+function renderReorder(){
+  const tbl=$("#ro-tbl"),sub=$("#ro-sub");
+  if(!R||R.error||!R.rows||!R.rows.length||!R.rows[0].plan){tbl.innerHTML="";["#ro-metrics","#ro-notes","#ro-sup","#ro-chips"].forEach(s=>$(s).innerHTML="");$("#ro-note").textContent="";sub.textContent=R&&R.error?R.error:"Loading…";return}
+  const rows=R.rows,P=rows.map(r=>r.plan);
+  sub.textContent=`Reorder points and order quantities for a ${pct(+S.svc,S.svc==0.975?1:0)} service level, from sales in the 90 days up to ${dayStr(DS.ref)}. Items the model predicts are obsolete are never reordered.`;
+  // notes about missing columns
+  const nd=rows.filter(r=>r.it.lead==null).length,notes=[];
+  if(!DS.hasStock)notes.push(`<div class="note">Add a <code>stock_on_hand</code> column to see what to order. Without it, reorder points and EOQ are worked out but nothing can be compared with stock.</div>`);
+  if(!DS.hasLead)notes.push(`<div class="info">Your data has no <code>lead_time_days</code> column, so every item uses the default lead time of ${fmt(S.defLead)} days from the settings below.</div>`);
+  else if(nd)notes.push(`<div class="info">${fmt(nd)} items have no lead time and use the default of ${fmt(S.defLead)} days.</div>`);
+  if(!DS.hasCost)notes.push(`<div class="note">Add a <code>unit_cost</code> column to get EOQ and order values. Until then, each order covers 30 days of sales.</div>`);
+  $("#ro-notes").innerHTML=notes.join("");
+  // summary
+  const cnt=s=>P.filter(p=>p.status===s).length,sum=(f,k)=>P.filter(f).reduce((a,p)=>a+(p[k]||0),0);
+  const below=rows.filter(r=>r.it.stock!=null&&r.pred!==2&&r.plan.d>0&&r.it.stock<r.plan.ss).length;
+  const clearVal=rows.filter(r=>r.plan.status==="clear").reduce((a,r)=>a+(r.value||0),0);
+  $("#ro-metrics").innerHTML=DS.hasStock?tile("Order now",fmt(cnt("now")),`${fmt(cnt("soon"))} more within 7 days`)+
+    tile("Value to order",DS.hasCost?peso(sum(RFILT.order,"cost")):"—","Order now and soon, at unit cost")+
+    tile("Below safety stock",fmt(below),"Could run out before an order arrives")+
+    tile("Overstocked",fmt(cnt("over")),DS.hasCost?`${peso(sum(p=>p.status==="over","excess"))} above the maximum level`:"Above reorder point + order size")+
+    tile("Stock to clear",DS.hasCost?peso(clearVal):fmt(cnt("clear")),`${fmt(cnt("clear"))} items predicted obsolete`):"";
+  // chips
+  const fc={order:P.filter(RFILT.order).length,over:cnt("over"),clear:cnt("clear"),all:P.length};
+  if(!DS.hasStock&&RF.f!=="all")RF.f="all";
+  $("#ro-chips").innerHTML=(DS.hasStock?[["order","To order"],["over","Overstocked"],["clear","Clear stock"],["all","All"]]:[["all","All"]])
+    .map(([k,t])=>`<button class="chip" data-f="${k}" aria-pressed="${RF.f===k}">${t} (${fmt(fc[k])})</button>`).join("");
+  // table
+  const cols=RCOLS.filter(c=>(!c.sup||DS.hasSupplier)&&(!c.cost||DS.hasCost)&&(DS.hasStock||!["stock","qty","val"].includes(c.k)));
+  const q=RF.q.trim().toLowerCase();
+  let list=rows.filter(r=>RFILT[RF.f](r.plan)&&(!q||[r.it.name,r.it.id,r.it.category,r.it.supplier].some(s=>s.toLowerCase().includes(q))));
+  const c=RCOLS.find(c=>c.k===RF.sort)||RCOLS[RCOLS.length-1];
+  list.sort((a,b)=>{const x=c.get(a),y=c.get(b);return(x<y?-1:x>y?1:0)*(c.n?-RF.dir:RF.dir)||b.annual-a.annual});
+  const shown=list.slice(0,400),up=v=>fmt(Math.ceil(v));
+  const cell={name:r=>`<td class="nm"><b style="font-weight:500">${esc(r.it.name)}</b><br><span class="small muted">${esc(r.it.id)}</span></td>`,
+    pred:r=>`<td>${badge(r.pred)}</td>`,abc:r=>`<td>${ABC[r.abc]}</td>`,sup:r=>`<td>${esc(r.it.supplier||"—")}</td>`,
+    stock:r=>`<td class="n">${fmt(r.it.stock)}</td>`,d:r=>`<td class="n">${fmt(r.plan.d,r.plan.d<10?2:1)}</td>`,
+    L:r=>`<td class="n">${fmt(r.plan.L)}${r.plan.leadDefault?"*":""} d</td>`,ss:r=>`<td class="n">${up(r.plan.ss)}</td>`,rop:r=>`<td class="n">${up(r.plan.rop)}</td>`,
+    eoq:r=>`<td class="n">${r.plan.eoq==null?"—":up(r.plan.eoq)}</td>`,qty:r=>`<td class="n">${r.plan.qty==null?"—":`<b>${fmt(r.plan.qty)}</b>`}</td>`,
+    val:r=>`<td class="n">${r.plan.cost==null?"—":peso(r.plan.cost)}</td>`,st:r=>`<td>${pill(r.plan.status)}</td>`};
+  const dir=c2=>(c2.n?-RF.dir:RF.dir)>0;
+  tbl.innerHTML=`<thead><tr>${cols.map(c2=>`<th class="sort${c2.n?" n":""}" data-k="${c2.k}" ${RF.sort===c2.k?`aria-sort="${dir(c2)?"ascending":"descending"}"`:""} tabindex="0">${c2.t}${RF.sort===c2.k?(dir(c2)?" ↑":" ↓"):""}</th>`).join("")}</tr></thead>
+    <tbody>${shown.map(r=>`<tr data-id="${esc(r.it.id)}">${cols.map(c2=>cell[c2.k](r)).join("")}</tr>`).join("")}</tbody>`;
+  $("#ro-note").textContent=(list.length?(list.length>shown.length?`Showing ${shown.length} of ${fmt(list.length)} items. `:`${fmt(list.length)} items. `):"No items match. ")+
+    "Safety stock, reorder point and EOQ are in units."+(nd?" * Default lead time.":"");
+  // orders grouped by supplier (or category)
+  const key=r=>DS.hasSupplier?(r.it.supplier||"No supplier"):(r.it.category||"No category");
+  $("#ro-sup-h").textContent=DS.hasSupplier?"Orders by supplier":"Orders by category";
+  const grp=new Map();
+  for(const r of rows)if(RFILT.order(r.plan)){const g2=grp.get(key(r))||{n:0,u:0,v:0,now:0};g2.n++;g2.u+=r.plan.qty;g2.v+=r.plan.cost||0;if(r.plan.status==="now")g2.now++;grp.set(key(r),g2)}
+  const gl=[...grp].sort((a,b)=>b[1].v-a[1].v||b[1].n-a[1].n);
+  $("#ro-sup").innerHTML=gl.length?`<div class="scroll"><table><thead><tr><th>${DS.hasSupplier?"Supplier":"Category"}</th><th class="n">Items</th><th class="n">Order now</th><th class="n">Units</th>${DS.hasCost?'<th class="n">Value</th>':""}</tr></thead>
+    <tbody style="cursor:default">${gl.map(([k,g2])=>`<tr><td>${esc(k)}</td><td class="n">${fmt(g2.n)}</td><td class="n">${fmt(g2.now)}</td><td class="n">${fmt(g2.u)}</td>${DS.hasCost?`<td class="n">${peso(g2.v)}</td>`:""}</tr>`).join("")}</tbody></table></div>`
+    :`<p class="empty">${DS.hasStock?"Nothing needs ordering.":"Needs a stock_on_hand column."}</p>`;
+  // settings
+  const fs=$("#ro-settings");for(const k of ["svc","orderCost","holdPct","defLead","abcA","abcB"])fs[k].value=String(S[k]);
+}
+$("#rq").addEventListener("input",e=>{RF.q=e.target.value;renderReorder()});
+$("#ro-chips").addEventListener("click",e=>{const b=e.target.closest(".chip");if(!b)return;RF.f=b.dataset.f;renderReorder()});
+const rSort=th=>{const k=th.dataset.k;if(RF.sort===k)RF.dir*=-1;else{RF.sort=k;RF.dir=1}renderReorder()};
+$("#ro-tbl").addEventListener("click",e=>{const th=e.target.closest("th.sort");if(th){e.stopPropagation();rSort(th)}});
+$("#ro-tbl").addEventListener("keydown",e=>{const th=e.target.closest("th.sort");if(th&&(e.key==="Enter"||e.key===" ")){e.preventDefault();rSort(th)}});
+$("#ro-settings").addEventListener("submit",e=>{e.preventDefault();const fm=e.target;
+  S.svc=Z[fm.svc.value]?+fm.svc.value:0.95;S.orderCost=Math.max(0,+fm.orderCost.value||0);S.holdPct=Math.max(1,Math.min(100,+fm.holdPct.value||25));
+  S.defLead=Math.max(1,Math.min(365,Math.round(+fm.defLead.value)||7));
+  S.abcA=Math.max(1,Math.min(98,+fm.abcA.value||80));S.abcB=Math.max(S.abcA+1,Math.min(99,+fm.abcB.value||95));
+  saveS();if(R&&R.rows&&!R.error){plan();render();toast("Reorder plan updated")}});
+
+/* sales pattern calendar */
+const MONTHS=["January","February","March","April","May","June","July","August","September","October","November","December"];
+const WDS=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+let HMOVE="all",HCAT="all",CY=null,CM=null,CDAY=null,CSRC=null;
+const ymOf=d=>{const t=new Date(d*DAY);return[t.getUTCFullYear(),t.getUTCMonth()]};
+function renderHeat(){
+  if(!R||R.error||!R.rows){["#heat","#heat-facts","#cal-day"].forEach(s=>$(s).innerHTML="");$("#cal-day").hidden=true;
+    if(R&&R.error)$("#heat-facts").innerHTML=`<div><div class="k">Calendar</div><div class="v">${esc(R.error)}</div></div>`;return}
+  if(CSRC!==DS){CSRC=DS;[CY,CM]=ymOf(DS.ref);CDAY=null}
+  const [y0,m0]=ymOf(DS.minD),[y1,m1]=ymOf(DS.maxD),first=y0*12+m0,last=y1*12+m1;
+  const cur=Math.max(first,Math.min(last,CY*12+CM));CY=Math.floor(cur/12);CM=cur%12;
+  // filters
+  const cats=[...new Set(R.rows.map(r=>r.it.category).filter(Boolean))].sort();
+  if(HCAT!=="all"&&!cats.includes(HCAT))HCAT="all";
+  const opt=(v,t,c)=>`<option value="${esc(v)}"${String(v)===String(c)?" selected":""}>${esc(t)}</option>`;
+  $("#heat-move").innerHTML=opt("all","All movement",HMOVE)+CL.map((c,k)=>opt(String(k),c,HMOVE)).join("");
+  $("#heat-cat").innerHTML=opt("all","All categories",HCAT)+cats.map(c=>opt(c,c,HCAT)).join("");
+  $("#heat-cat").disabled=!cats.length;
+  // month and year pickers
+  const years=[];for(let y=y0;y<=y1;y++)years.push(y);
+  $("#cal-year").innerHTML=years.map(y=>opt(y,y,CY)).join("");
+  $("#cal-month").innerHTML=MONTHS.map((m,i)=>{const k=CY*12+i;return `<option value="${i}"${i===CM?" selected":""}${k<first||k>last?" disabled":""}>${m}</option>`}).join("");
+  $("#cal-prev").disabled=cur<=first;$("#cal-next").disabled=cur>=last;
+  // units per day for this month and the month before
+  const rows=R.rows.filter(r=>(HMOVE==="all"||r.pred===+HMOVE)&&(HCAT==="all"||r.it.category===HCAT));
+  const mStart=Math.floor(Date.UTC(CY,CM,1)/DAY),nDays=new Date(Date.UTC(CY,CM+1,0)).getUTCDate(),mEnd=mStart+nDays-1;
+  const pStart=Math.floor(Date.UTC(CY,CM-1,1)/DAY);
+  const u=new Array(nDays).fill(0);let prevTot=0;
+  for(const r of rows)for(const[d,q]of r.it.sales){if(d>=mStart&&d<=mEnd)u[d-mStart]+=q;else if(d>=pStart&&d<mStart)prevTot+=q}
+  const inData=d=>d>=DS.minD&&d<=DS.maxD;
+  const idx=[...Array(nDays).keys()].filter(i=>inData(mStart+i));
+  const vals=idx.map(i=>u[i]),max=Math.max(0,...vals),min=vals.length?Math.min(...vals):0,span=max-min;
+  // grid: colour is scaled to this month's quietest and busiest day
+  const lead=new Date(mStart*DAY).getUTCDay();
+  let h=`<div class="cal">${WDS.map(w=>`<div class="wd">${w}</div>`).join("")}`;
+  for(let i=0;i<lead;i++)h+=`<div class="d blank"></div>`;
+  for(let i=0;i<nDays;i++){const d=mStart+i;
+    if(!inData(d)){h+=`<div class="d off"><span class="dn">${i+1}</span></div>`;continue}
+    const v=u[i],s=!max?0:span>max*0.02?0.08+0.82*(v-min)/span:0.45,ref=d===DS.ref;
+    h+=`<button class="d${ref?" ref":""}" data-d="${d}" aria-pressed="${CDAY===d}" aria-label="${dayStr(d)}: ${fmt(v)} units" style="background:${v?`color-mix(in srgb, var(--accent) ${Math.round(s*85)}%, var(--surface))`:"var(--surface)"};color:${s>0.55?"var(--on-accent)":"var(--ink)"}" title="${dayStr(d)}: ${fmt(v)} units">
+      <span class="dn">${i+1}</span><span class="u">${fmt(v)}<small>units</small></span></button>`}
+  $("#heat").innerHTML=h+"</div>";
+  // summary
+  const tot=vals.reduce((a,b)=>a+b,0),mName=`${MONTHS[CM]} ${CY}`,sold=idx.filter(i=>u[i]>0);
+  if(!idx.length)$("#heat-facts").innerHTML=`<div><div class="k">${mName}</div><div class="v">No data for this month</div></div>`;
+  else if(!rows.length)$("#heat-facts").innerHTML=`<div><div class="k">No items</div><div class="v">No items match this movement and category</div></div>`;
+  else{
+    const dd=i=>new Date((mStart+i)*DAY).toLocaleDateString("en-PH",{weekday:"short",month:"short",day:"numeric",timeZone:"UTC"});
+    const pDays=[...Array(new Date(Date.UTC(CY,CM,0)).getUTCDate()).keys()].filter(i=>inData(pStart+i)).length,prevName=MONTHS[(CM+11)%12];
+    const vsPrev=!pDays?"No earlier month to compare":!prevTot?`None sold in ${prevName}`:(()=>{const ch=(tot/idx.length)/(prevTot/pDays)-1;return `${ch>=0?"▲":"▼"} ${pct(Math.abs(ch),0)} vs ${prevName}`})();
+    // busiest and quietest among days that had sales, so closed days don't count as "quiet"
+    const bi=sold.length?sold.reduce((a,i)=>u[i]>u[a]?i:a,sold[0]):null,qi=sold.length?sold.reduce((a,i)=>u[i]<u[a]?i:a,sold[0]):null;
+    $("#heat-facts").innerHTML=`<div><div class="k">Units sold in ${MONTHS[CM]}</div><div class="v">${fmt(tot)}</div><div class="small muted">${idx.length<nDays?`${idx.length} days of data`:`${nDays} days`}</div></div>
+      <div><div class="k">Average per day</div><div class="v">${fmt(tot/idx.length,1)}</div><div class="small muted">${vsPrev}</div></div>
+      <div><div class="k">Busiest day</div><div class="v">${bi==null?"—":dd(bi)}</div><div class="small muted">${bi==null?"No sales":`${fmt(u[bi])} units`}</div></div>
+      <div><div class="k">Quietest day with sales</div><div class="v">${qi==null?"—":dd(qi)}</div><div class="small muted">${qi==null?"No sales":`${fmt(u[qi])} units`}</div></div>
+      <div><div class="k">Days with no sales</div><div class="v">${fmt(idx.length-sold.length)}</div><div class="small muted">Closed, or nothing sold</div></div>`}
+  // selected day
+  const box=$("#cal-day");
+  if(CDAY!=null&&CDAY>=mStart&&CDAY<=mEnd){
+    const list=rows.map(r=>({r,q:r.it.sales.get(CDAY)||0})).filter(x=>x.q>0).sort((a,b)=>b.q-a.q);
+    box.hidden=false;
+    box.innerHTML=`<h3 style="margin-bottom:2px">${new Date(CDAY*DAY).toLocaleDateString("en-PH",{weekday:"long",year:"numeric",month:"long",day:"numeric",timeZone:"UTC"})}</h3>
+      <p class="small muted" style="margin-bottom:6px">${fmt(list.reduce((a,x)=>a+x.q,0))} units across ${fmt(list.length)} item${list.length===1?"":"s"}${list.length>8?". Top 8 shown":""}.</p>
+      <ul class="list">${list.length?list.slice(0,8).map(({r,q})=>`<li data-id="${esc(r.it.id)}"><span class="nm">${esc(r.it.name)}</span><span class="sub">${esc(r.it.category||r.it.id)} · ${CL[r.pred]} · ${ABC[r.abc]} item</span><span class="val">${fmt(q)} units</span></li>`).join(""):`<li class="empty">Nothing sold on this day.</li>`}</ul>`;
+  }else{box.hidden=true;box.innerHTML=""}
+}
+const calGo=k=>{CY=Math.floor(k/12);CM=((k%12)+12)%12;CDAY=null;renderHeat()};
+$("#cal-prev").addEventListener("click",()=>calGo(CY*12+CM-1));
+$("#cal-next").addEventListener("click",()=>calGo(CY*12+CM+1));
+$("#cal-month").addEventListener("change",e=>calGo(CY*12+ +e.target.value));
+$("#cal-year").addEventListener("change",e=>calGo(+e.target.value*12+CM));
+$("#heat").addEventListener("click",e=>{const b=e.target.closest("button.d");if(!b)return;const d=+b.dataset.d;CDAY=CDAY===d?null:d;renderHeat()});
+$("#heat-move").addEventListener("change",e=>{HMOVE=e.target.value;renderHeat()});
+$("#heat-cat").addEventListener("change",e=>{HCAT=e.target.value;renderHeat()});
+
+/* model view */
+function renderModel(){
+  const body=$("#md-body");
+  if(!R){body.innerHTML="";return}
+  if(R.error){body.innerHTML=`<div class="err">${esc(R.error)}</div>`;return}
+  const ev=R.ev;
+  $("#md-sub").textContent=`Trained on ${fmt(R.nTrain)} items, tested on ${fmt(R.nTest)} held-out items in ${fmt(R.ms)} ms. `+
+    ({given:"Labels come from the label column in your data.",ahead:`Labels come from the labeling rules, ${R.H} days after the sales the model learned from.`,rules:"Labels come from the labeling rules."})[R.mode];
+  const modeNote=R.mode==="ahead"
+    ?`<div class="info">The model learned from each item’s sales up to ${dayStr(R.cutoff)} and was scored against the category the labeling rules gave it ${R.H} days later, on ${dayStr(DS.ref)}. It never saw those later sales, so these scores measure real prediction. Predictions on the Overview and Items pages look ${R.H} days ahead from today’s sales.</div>`
+    :R.mode==="rules"
+    ?`<div class="note">These labels come from the labeling rules applied to the same sales the model sees, so the scores will look high. Days since last sale and sale days in the last 90 days are left out because they define the rules, but other features still follow them closely. With at least ${fmt(R.H+MIN_HIST)} days of history (this data has ${fmt(DS.ref-DS.minD)}), StockSense would learn from the past instead. Or add a <code>label</code> column with categories validated by your inventory staff.</div>`
+    :"";
+  // comparison with simpler methods
+  const cv=R.cv,C=R.cmp;
+  const methods=[["rf","Random forest (this model)"],["dt","Single decision tree"],
+    ...(C.rl?[["rl",R.mode==="ahead"?"Category stays the same":"Labeling rules"]]:[]),["mj",`Always “${CL[C.maj]}”`]];
+  const bestT=Math.max(...methods.map(([k])=>C[k].mf)),bestC=cv?Math.max(...methods.filter(([k])=>cv.sum[k]).map(([k])=>cv.sum[k].f1.mu)):null;
+  const ms=s=>`${pct(s.mu)} <span class="muted">± ${(s.sd*100).toFixed(1)}</span>`;
+  const cmpRows=methods.map(([k,name])=>`<tr class="${k==="rf"?"me":""}"><td>${name}</td><td class="n">${pct(C[k].acc)}</td><td class="n${C[k].mf===bestT?" best":""}">${pct(C[k].mf)}</td>
+    <td class="n">${cv&&cv.sum[k]?ms(cv.sum[k].acc):"—"}</td><td class="n${cv&&cv.sum[k]&&cv.sum[k].f1.mu===bestC?" best":""}">${cv&&cv.sum[k]?ms(cv.sum[k].f1):"—"}</td></tr>`).join("");
+  const ruleHelp=C.rl?(R.mode==="ahead"?`<b>Category stays the same</b> assumes each item keeps the category the labeling rules gave it ${R.H} days ago. `:"<b>Labeling rules</b> applies the rules on the Data page directly, with no learning. "):"";
+  const cmpPanel=`<div class="panel"><h2 style="margin-bottom:4px">Compared with simpler methods</h2>
+    <p class="small muted" style="margin-bottom:14px">If the random forest can’t beat these, it isn’t adding anything. All methods are scored on the same items.${R.mode==="rules"?" The labeling rules are left out because they made the labels.":""}</p>
+    <div class="scroll"><table class="cmp"><thead><tr><th>Method</th><th class="n">Test accuracy</th><th class="n">Test F1</th><th class="n">${cv?cv.k+"-fold":"Cross-validated"} accuracy</th><th class="n">${cv?cv.k+"-fold":"Cross-validated"} F1</th></tr></thead>
+      <tbody style="cursor:default">${cmpRows}</tbody></table></div>
+    <div class="cv-bar"><label class="small muted" for="cv-k">Folds</label><select id="cv-k"><option${cvK===5?" selected":""}>5</option><option${cvK===10?" selected":""}>10</option></select>
+      <button class="btn" id="cv-run" type="button">${cv?"Run again":"Run cross-validation"}</button>
+      <span class="small muted">${cv?`${cv.folds} folds over all ${fmt(R.nLab)} labeled items. ± is the standard deviation across folds.`:`Trains ${cvK} times, so it takes about ${cvK} times as long as one training.`}</span></div>
+    <p class="small muted" style="margin-top:12px"><b>Single decision tree</b> is one tree using every feature, with the same depth and leaf limits and no voting. ${ruleHelp}<b>Always “${CL[C.maj]}”</b> predicts the most common category for every item. F1 is the macro average. Cross-validation splits the labeled items into groups, trains on all but one group and tests on the one left out, once per group, so every item is tested exactly once.</p></div>`;
+  const m=(k,v,h)=>`<div class="panel metric"><div class="k">${k}</div><div class="v">${v}</div>${h?`<div class="small muted" style="margin-top:4px">${h}</div>`:""}</div>`;
+  const rowTot=ev.cm.map(r=>r[0]+r[1]+r[2]);
+  const cm=`<div class="cm"><div class="h"></div>${CL.map(c=>`<div class="h">Predicted<br>${c}</div>`).join("")}
+    ${ev.cm.map((r,i)=>`<div class="h rh">Actual<br>${CL[i]}</div>${r.map((v,j)=>{const s=rowTot[i]?v/rowTot[i]:0;
+      const col=i===j?"var(--accent)":"var(--obs)";
+      return `<div class="c" style="background:color-mix(in srgb, ${col} ${Math.round(s*70)}%, var(--paper));color:${s>0.45?"var(--on-accent)":"var(--ink)"}">${v}<small>${rowTot[i]?pct(s,0):""}</small></div>`}).join("")}`).join("")}</div>`;
+  const imp=R.feats.map((f,i)=>({f,v:R.model.importance[i]})).sort((a,b)=>b.v-a.v);const imax=imp[0].v||1;
+  body.innerHTML=`<div class="metrics">${m("Accuracy",pct(ev.acc),`${ev.n} test items`)}${m("Precision",pct(ev.mp),"Macro average")}${m("Recall",pct(ev.mr),"Macro average")}${m("F1-score",pct(ev.mf),"Macro average")}${m("Out-of-bag accuracy",pct(R.model.oob),"Training items each tree skipped")}</div>
+  ${modeNote}
+  ${cmpPanel}
+  <div class="grid g2">
+    <div class="panel"><h2 style="margin-bottom:4px">Confusion matrix</h2><p class="small muted" style="margin-bottom:14px">Rows are the true category, columns what the model predicted. The diagonal is correct.</p>${cm}</div>
+    <div class="panel"><h2 style="margin-bottom:14px">Per-category results</h2><div class="scroll"><table><thead><tr><th>Category</th><th class="n">Precision</th><th class="n">Recall</th><th class="n">F1-score</th><th class="n">Test items</th></tr></thead>
+      <tbody style="cursor:default">${ev.per.map((p,k)=>`<tr><td>${badge(k)}</td><td class="n">${pct(p.pr)}</td><td class="n">${pct(p.rc)}</td><td class="n">${pct(p.f1)}</td><td class="n">${p.support}</td></tr>`).join("")}</tbody></table></div>
+      <p class="small muted" style="margin-top:12px">Precision: of the items predicted in a category, how many truly belong. Recall: of the items truly in a category, how many the model found.</p></div>
+  </div>
+  <div class="panel"><h2 style="margin-bottom:4px">What drives the classification</h2><p class="small muted" style="margin-bottom:16px">Feature importance, measured by how much each feature reduces impurity across all ${R.o.trees} trees.</p>
+    <div class="bars">${imp.map(x=>`<span class="lbl" title="${esc(x.f.label)}">${esc(x.f.label)}</span><span class="track"><i style="width:${(x.v/imax*100).toFixed(1)}%"></i></span><span style="text-align:right">${pct(x.v)}</span>`).join("")}</div></div>`;
+}
+
+$("#md-body").addEventListener("change",e=>{if(e.target.id==="cv-k")cvK=+e.target.value});
+$("#md-body").addEventListener("click",e=>{const b=e.target.closest("#cv-run");if(b&&!b.disabled)runCV(cvK)});
+
+/* data view */
+function renderData(){
+  const info=$("#ds-info");
+  if(!DS){info.innerHTML="";return}
+  const lab=R&&R.rows?R.rows.filter(r=>r.label!=null).length:0;
+  info.innerHTML=`<dt>Source</dt><dd>${esc(DS.source)}</dd><dt>Transactions</dt><dd>${fmt(DS.rows)}${DS.skipped?` <span class="muted">(${fmt(DS.skipped)} rows skipped)</span>`:""}</dd>
+  <dt>Items</dt><dd>${fmt(DS.items.length)}</dd><dt>Date range</dt><dd>${dayStr(DS.minD)} to ${dayStr(DS.maxD)}</dd>
+  <dt>Stock on hand</dt><dd>${DS.hasStock?"Included":"Not included"}</dd><dt>Unit cost</dt><dd>${DS.hasCost?"Included":"Not included"}</dd>
+  <dt>Lead time</dt><dd>${DS.hasLead?"Included":`Not included, default ${fmt(S.defLead)} days`}</dd><dt>Supplier</dt><dd>${DS.hasSupplier?"Included":"Not included"}</dd>
+  <dt>Labels</dt><dd>${DS.hasLabel?`${fmt(lab)} items labeled in data`:R&&R.mode==="ahead"?`From labeling rules, ${R.H} days ahead`:"From labeling rules"}</dd>`;
+  const hist=DS.ref-DS.minD,H=+S.horizon;
+  $("#rule-state").textContent=DS.hasLabel?"Your data has a label column, so these rules are not used. They apply only to data without labels."
+    :hist-H>=MIN_HIST?`Your data has no label column, so these rules label each item by where it stands today. The model learns from sales up to ${dayStr(DS.ref-H)}, ${H} days earlier, so it predicts ${H} days ahead. Items that fit neither rule are slow-moving.`
+    :`Your data has no label column and ${fmt(hist)} days of history. Predicting ${H} days ahead needs at least ${fmt(H+MIN_HIST)}, so these rules label items from the same sales the model sees. Items that fit neither rule are slow-moving.`;
+  const fr=$("#rules");fr.obsDays.value=S.obsDays;fr.fastDays.value=S.fastDays;fr.horizon.value=String(S.horizon);
+  $$("#rules input,#rules select,#rules button").forEach(el=>el.disabled=DS.hasLabel);
+  const fs=$("#settings");for(const k of ["trees","maxDepth","minLeaf","testShare","seed"])fs[k].value=String(S[k]);
+}
+
+/* item drawer */
+function openItem(id){
+  if(!R||!R.rows)return;const r=R.rows.find(x=>x.it.id===id);if(!r)return;const f=r.f;
+  const max=Math.max(1,...f.win);const W=440,H=120,bw=W/18;
+  let bars=`<svg viewBox="0 0 ${W} ${H+18}" role="img" aria-label="Units sold per 30 days">`;
+  for(let i=0;i<18;i++){const v=f.win[17-i],h=v/max*H;bars+=`<rect x="${i*bw+2}" y="${H-h}" width="${bw-4}" height="${Math.max(h,v?1:0)}" rx="2" fill="var(--${CK[r.pred]})"><title>${fmt(v)} units</title></rect>`}
+  bars+=`<line x1="0" x2="${W}" y1="${H}" y2="${H}" stroke="var(--line)"/><text x="0" y="${H+14}" font-size="11" fill="var(--muted)">18 months ago</text><text x="${W}" y="${H+14}" font-size="11" fill="var(--muted)" text-anchor="end">Latest 30 days</text></svg>`;
+  const rowsF=R.feats.map(d=>`<tr><td>${d.label}</td><td class="n">${d.k==="trend"||d.k==="cv"||d.k==="turn"?fmt(f[d.k],2):(d.k==="cover"&&f.cover>=999?"999+":fmt(f[d.k]))}</td></tr>`).join("");
+  $("#dw").innerHTML=`<div class="dw-top"><div><h2 style="font-size:20px">${esc(r.it.name)}</h2><p class="small muted" style="margin-top:4px">${esc(r.it.id)}${r.it.category?" · "+esc(r.it.category):""}</p></div><button class="x" aria-label="Close" id="dw-x">×</button></div>
+  <div style="margin:18px 0 8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">${R.mode==="ahead"?`<span class="small muted">In ${R.H} days</span>`:""}${badge(r.pred)}<span class="small muted">${pct(r.conf,0)} of ${r.basis==="oob"?"the trees that never saw it":"trees"} agree</span>
+    ${r.label!=null?`<span class="small ${r.label===r.pred?"muted":"flag"}">${R.mode==="ahead"?"Today":"Label"}: ${CL[r.label]}${R.mode==="ahead"?"":r.split==="test"?" (test item)":r.split==="train"?" (training item)":""}</span>`:""}</div>
+  <div class="stack" style="margin-top:14px">${[0,1,2].map(k=>`<div class="vote"><span>${CL[k]}</span><span class="track"><i style="width:${(r.proba[k]*100).toFixed(1)}%;background:var(--${CK[k]})"></i></span><span style="text-align:right">${pct(r.proba[k],0)}</span></div>`).join("")}</div>
+  <h3 style="margin:26px 0 10px">Units sold per 30 days</h3><div class="chart">${bars}</div>
+  ${r.value!=null?`<p class="small muted" style="margin-top:14px">${fmt(r.it.stock)} in stock at ${peso(r.it.cost)} each, worth ${peso(r.value)}.</p>`:""}
+  ${r.plan?`<h3 style="margin:24px 0 10px">Reorder</h3><dl class="kv">
+    <dt>Status</dt><dd>${pill(r.plan.status)}${r.plan.qty!=null?` <b>Order ${fmt(r.plan.qty)}</b>${r.plan.cost!=null?` (${peso(r.plan.cost)})`:""}`:""}</dd>
+    <dt>ABC class</dt><dd>${ABC[r.abc]} · ${DS.hasCost?`${peso(r.annual)} sold at cost in the last year`:`${fmt(r.annual)} units in the last year`}</dd>
+    <dt>Sold per day</dt><dd>${fmt(r.plan.d,2)}, standard deviation ${fmt(r.plan.sd,2)}</dd>
+    <dt>Lead time</dt><dd>${fmt(r.plan.L)} days${r.plan.leadDefault?" (default)":""}${r.it.supplier?` from ${esc(r.it.supplier)}`:""}</dd>
+    <dt>Safety stock</dt><dd>${fmt(Math.ceil(r.plan.ss))} units</dd>
+    <dt>Reorder point</dt><dd>${fmt(Math.ceil(r.plan.rop))} units</dd>
+    <dt>EOQ</dt><dd>${r.plan.eoq==null?"Needs a unit cost and recent sales":`${fmt(Math.ceil(r.plan.eoq))} units`}</dd></dl>`:""}
+  <h3 style="margin:24px 0 6px">Features the model used</h3><table><tbody style="cursor:default">${rowsF}</tbody></table>`;
+  const dlg=$("#drawer");if(!dlg.open)dlg.showModal();$("#dw-x").onclick=()=>dlg.close();
+}
+$("#drawer").addEventListener("click",e=>{if(e.target===e.currentTarget)e.currentTarget.close()});
+
+/* ---------- sample data ---------- */
+function sampleData(seed=7){
+  const rng=mulberry32(seed);
+  const CAT={"Beverages":[["Instant coffee 3-in-1",9,14],["Bottled water 500ml",12,18],["Cola 1.5L",68,80],["Orange juice drink 1L",55,70],["Powdered milk 150g",62,80],["Iced tea 1L",30,45],["Energy drink 250ml",28,40],["Chocolate drink sachet",8,12]],
+    "Snacks":[["Potato chips 60g",32,45],["Cream crackers",48,60],["Roasted peanuts 100g",22,30],["Chocolate wafer",9,14],["Corn snack 70g",18,26],["Assorted biscuits",40,55],["Instant noodles chicken",11,15],["Instant noodles beef",11,15]],
+    "Household":[["Dishwashing liquid 250ml",38,50],["Laundry powder 1kg",95,120],["Fabric softener sachet",8,12],["Bleach 1L",42,55],["Trash bags 10s",35,48],["Insect spray 600ml",180,230],["Emergency candles",25,35],["Matches 10 boxes",18,24]],
+    "Personal care":[["Shampoo sachet",6,9],["Bath soap 135g",38,48],["Toothpaste 150g",95,120],["Toothbrush",25,40],["Deodorant 50ml",110,150],["Baby powder 100g",55,70],["Sanitary napkins 8s",38,50],["Hand lotion 200ml",150,190]],
+    "Hardware":[["AA batteries 4s",95,140],["LED bulb 9W",85,120],["Extension cord 3m",220,320],["Duct tape",60,85],["PVC pipe 1/2 in",75,110],["Common nails 1 in (kg)",80,105],["Paint brush 2 in",45,65],["Padlock 40mm",160,240]],
+    "School supplies":[["Notebook 80 leaves",28,38],["Ballpen black",8,12],["Pencil No. 2",6,9],["Bond paper ream",230,280],["Crayons 16 colors",45,60],["Glue stick",25,35],["Scissors",40,60],["Long folder",6,9]]};
+  const OLD=[["Prepaid load card ₱300","Personal care",270],["Wall calendar 2025","School supplies",60],["Christmas lights 100L","Household",180],["Halloween mask","School supplies",70],["USB flash drive 4GB","Hardware",160],["Feature phone charger","Hardware",120],["Back-to-school bundle 2025","School supplies",320],["Mosquito coil, old packaging","Household",30]];
+  const start=Math.floor(Date.UTC(2025,4,1)/DAY),end=Math.floor(Date.UTC(2026,9,31)/DAY);
+  const items=[];let sku=1001;
+  for(const[cat,list]of Object.entries(CAT))for(const[base,lo,hi]of list)for(const v of ["","Brand B","Value pack"]){
+    const r=rng();items.push({id:"SKU-"+(sku++),name:v?`${base}, ${v}`:base,cat,cost:Math.round((lo+(hi-lo)*rng())*(v==="Value pack"?2.6:1)),
+      cls:r<0.4?0:r<0.76?1:2})}
+  for(const[name,cat,cost]of OLD)items.push({id:"SKU-"+(sku++),name,cat,cost,cls:2});
+  // suppliers come from their own random stream so the sales above stay the same
+  const srng=mulberry32(seed+99),SUP={};
+  for(const cat of Object.keys(CAT))SUP[cat]=[[`${cat} distributor (local)`,2+Math.floor(srng()*4)],[`${cat} wholesaler (Manila)`,7+Math.floor(srng()*8)]];
+  for(const it of items){const s=SUP[it.cat][srng()<0.6?0:1];it.sup=s[0];it.lead=s[1]}
+  const header=["date","item_id","item_name","category","quantity","unit_cost","stock_on_hand","supplier","lead_time_days","label"],rows=[];
+  for(const it of items){
+    let p,mean,stopAgo=-1,resid=0;
+    if(it.cls===0){p=rng()<0.12?0.14+0.12*rng():0.3+0.55*rng();mean=1.5+8*rng()}
+    else if(it.cls===1){p=rng()<0.15?0.09+0.09*rng():0.012+0.07*rng();mean=1+1.6*rng()}
+    else{p=0.03+0.4*rng();mean=1+4*rng();stopAgo=Math.round(150+330*rng());resid=rng()<0.3?0.004:0}
+    const daily=p*(mean+1);
+    it.stock=it.cls===0?Math.round(daily*(2+48*rng())):it.cls===1?Math.round(5+60*rng()):Math.round(3+120*rng());
+    let L=it.cls;if(rng()<0.05)L=L===1?(rng()<0.5?0:2):1;
+    const sales=[];
+    for(let d=start;d<=end;d++){const ago=end-d,mo=new Date(d*DAY).getUTCMonth();
+      let pp=stopAgo>=0&&ago<stopAgo?resid:p;
+      if(it.cat==="School supplies"&&(mo===4||mo===5))pp=Math.min(0.95,pp*2.4);
+      if(it.cat==="Household"&&mo===11)pp=Math.min(0.95,pp*1.6);
+      if(rng()<pp)sales.push([d,1+Math.floor(-Math.log(1-rng())*mean)])}
+    if(!sales.length)sales.push([start,0]);
+    for(const[d,q]of sales)rows.push([iso(d),it.id,it.name,it.cat,q,it.cost,it.stock,it.sup,it.lead,CL[L]]);
+  }
+  rows.sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0);
+  return{header,rows};
+}
+
+/* ---------- loading ---------- */
+function showErr(msg){$("#data-err").innerHTML=msg?`<div class="err">${esc(msg)}</div>`:""}
+function loadSample(){const s=sampleData();DS=buildDataset(s.header,s.rows,"Sample data: a neighborhood store, May 2025 to Oct 2026");showErr("");store.del("stocksense:csv");later(run)}
+function loadCSV(text,name){
+  try{const rows=parseCSV(text.replace(/^\uFEFF/,""));if(rows.length<2)throw new Error("The file has no data rows.");
+    DS=buildDataset(rows[0],rows.slice(1),name);showErr("");
+    if(!store.set("stocksense:csv",JSON.stringify({name,text})))store.del("stocksense:csv");
+    later(run);return true}
+  catch(e){showErr(`Couldn’t read ${name}. ${e.message}`);return false}
+}
+function later(fn){const b=$("#train");b.disabled=true;b.textContent="Training…";setTimeout(()=>{try{fn()}finally{b.disabled=false;b.textContent="Retrain model"}},30)}
+function saveS(){store.set("stocksense:settings",JSON.stringify(S))}
+
+$("#file").addEventListener("change",e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{if(loadCSV(rd.result,f.name)){toast(`Loaded ${f.name}`);location.hash="overview"}};rd.readAsText(f);e.target.value=""});
+const drop=$("#drop");
+["dragenter","dragover"].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.add("over")}));
+["dragleave","drop"].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.remove("over")}));
+drop.addEventListener("drop",e=>{const f=e.dataTransfer.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{if(loadCSV(rd.result,f.name)){toast(`Loaded ${f.name}`);location.hash="overview"}};rd.readAsText(f)});
+$("#use-sample").addEventListener("click",()=>{loadSample();toast("Loaded sample data");location.hash="overview"});
+$("#settings").addEventListener("submit",e=>{e.preventDefault();const fm=e.target;
+  S.trees=+fm.trees.value;S.maxDepth=Math.max(2,Math.min(30,+fm.maxDepth.value||10));S.minLeaf=Math.max(1,Math.min(20,+fm.minLeaf.value||2));
+  S.testShare=+fm.testShare.value;S.seed=Math.round(+fm.seed.value)||0;saveS();if(DS)later(()=>{run();toast(`Retrained: ${pct(R.ev?R.ev.acc:NaN)} test accuracy`)})});
+$("#rules").addEventListener("submit",e=>{e.preventDefault();S.obsDays=Math.max(30,+e.target.obsDays.value||180);S.fastDays=Math.max(1,+e.target.fastDays.value||24);S.horizon=+e.target.horizon.value||90;saveS();if(DS)later(()=>{run();toast("Applied rules and retrained")})});
+
+/* ---------- downloads ---------- */
+let DL=null;
+function exportRows(){if(!R||!R.rows)return null;
+  const h=["item_id","item_name","category","supplier","predicted_category","confidence","prob_fast","prob_slow","prob_obsolete","prediction_basis","label","split","abc_class","yearly_sales_value","days_since_last_sale","units_90d","stock_on_hand","days_of_cover","stock_value",
+    "lead_time_days","safety_stock","reorder_point","eoq","reorder_status","order_qty","order_value"];
+  const basis={oob:"out-of-bag",test:"held-out test",forest:"full forest",ahead:`${R.H} days ahead`};
+  const up=v=>v==null?"":Math.ceil(v);
+  return toCSV(h,R.rows.map(r=>{const p=r.plan||{};return[r.it.id,r.it.name,r.it.category,r.it.supplier,CL[r.pred],r.conf.toFixed(3),...r.proba.map(p=>p.toFixed(3)),basis[r.basis],r.label==null?"":CL[r.label],r.split||"",
+    ABC[r.abc]??"",r.annual==null?"":Math.round(r.annual),r.f.dsl,r.f.q90,r.it.stock??"",r.f.cover==null?"":Math.round(r.f.cover),r.value==null?"":Math.round(r.value),
+    p.L??"",up(p.ss),up(p.rop),up(p.eoq),p.status?ST[p.status].t:"",p.qty??"",p.cost==null?"":Math.round(p.cost)]}))}
+function exportPlan(){if(!R||!R.rows)return null;
+  const h=["supplier","item_id","item_name","category","predicted_category","abc_class","stock_on_hand","sold_per_day","lead_time_days","safety_stock","reorder_point","eoq","order_qty","unit_cost","order_value","status"];
+  const list=R.rows.filter(r=>r.plan&&RFILT.order(r.plan)).sort((a,b)=>a.it.supplier.localeCompare(b.it.supplier)||a.plan.days-b.plan.days);
+  return toCSV(h,list.map(r=>{const p=r.plan;return[r.it.supplier,r.it.id,r.it.name,r.it.category,CL[r.pred],ABC[r.abc],r.it.stock??"",p.d.toFixed(2),p.L,Math.ceil(p.ss),Math.ceil(p.rop),p.eoq==null?"":Math.ceil(p.eoq),p.qty,r.it.cost??"",p.cost==null?"":Math.round(p.cost),ST[p.status].t]}))}
+async function save(filename,data){if(!DL){const u=URL.createObjectURL(new Blob([data],{type:"text/csv"}));const l=document.createElement("a");l.href=u;l.download=filename;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),1000);return}try{await DL.save({filename,data});toast(`Saved ${filename}`)}catch(e){if(e&&e.code==="declined")return;toast(e&&e.code==="rate_limited"?"A save is already waiting for your answer.":"This view can’t save files.")}}
+$("#ov-export").onclick=$("#it-export").onclick=()=>{const c=exportRows();if(c)save("stocksense-classifications.csv",c)};
+$("#ro-export").onclick=()=>{const c=exportPlan();if(c)save("stocksense-reorder-plan.csv",c)};
+$("#dl-sample").onclick=()=>{const s=sampleData();save("stocksense-sample-transactions.csv",toCSV(s.header,s.rows))};
+$("#dl-template").onclick=()=>save("stocksense-template.csv","date,item_id,item_name,category,quantity,unit_cost,stock_on_hand,supplier,lead_time_days,label\n2026-10-01,SKU-1001,Instant coffee 3-in-1,Beverages,12,11,240,Grocery distributor A,3,Fast-moving\n2026-10-02,SKU-2001,Padlock 40mm,Hardware,1,180,14,Hardware supplier B,14,Slow-moving\n");
+const DLB=["#ov-export","#it-export","#ro-export","#dl-sample","#dl-template"];
+const showDL=()=>DLB.forEach(s=>$(s).hidden=false);
+if(!window.claude)showDL();
+else if(typeof window.claude.use==="function"){window.claude.use("downloads").then(d=>{if(d){DL=d;showDL()}}).catch(()=>{})}
+
+/* ---------- routing ---------- */
+const VIEWS=["overview","items","reorder","calendar","model","data"];
+function route(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):"overview";
+  VIEWS.forEach(x=>$("#v-"+x).classList.toggle("on",x===v));
+  $$("nav a").forEach(a=>{if(a.dataset.v===v)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current")});
+  window.scrollTo(0,0)}
+window.addEventListener("hashchange",route);route();
+
+/* ---------- boot ---------- */
+let saved=null;try{saved=JSON.parse(store.get("stocksense:csv")||"null")}catch(e){}
+if(saved&&saved.text){if(!loadCSV(saved.text,saved.name))loadSample()}else loadSample();
+})();
+</script>
+</body>
+</html>
